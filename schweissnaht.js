@@ -114,7 +114,6 @@ class SchweissnahtSeite {
     const fy = (STAHLGUETEN.find(s => s[0] === guete) || [0, 0])[1], gm0 = zahl("st-gm0") > 0 ? zahl("st-gm0") : 1;
     const e = { art, a: zahl("sn-a"), l: zahl("sn-l"), n: zahl("sn-n"), krater: document.getElementById("sn-kr").checked, Fl: zahl("sn-Fl"), Fn: zahl("sn-Fn"), Fq: zahl("sn-Fq") };
     document.getElementById("sn-lbl-a").textContent = art === "kehl" ? "Nahtdicke a [mm]" : "Blechdicke t [mm]";
-    document.getElementById("sn-kr-zeile").style.display = art === "kehl" ? "" : "none";
     this.letzte = [art, e]; this.skizze.zeichne(art, e);
     const gm2 = zahl("sn-gm2") > 0 ? zahl("sn-gm2") : 1.25;
     document.getElementById("sn-ergebnis").innerHTML = SchweissnahtAnzeige.html(new Schweissnaht(e, guete, fy, gm0, gm2).berechne(), e, guete);

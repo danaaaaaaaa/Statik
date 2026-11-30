@@ -52,7 +52,7 @@ class ErddruckZeichnung {
         g.font = "bold 11px system-ui, sans-serif"; g.fillText(`${i + 1} ${s.name || ""}`.slice(0, 18), 12, Y(z) + 13);
         g.font = "11px system-ui, sans-serif";
         g.fillText(`γ=${fmt(s.g, 1)} φ=${fmt(s.phi, 1)}°`, 12, Y(z) + 26);
-        if (s.d * sz > 44) g.fillText(`c=${fmt(s.c, 1)} δ=${fmt(s.delta, 1)}°`, 12, Y(z) + 39);
+        if (s.d * sz > 44) g.fillText(`c=${fmt(s.c, 1)} δ=${fmt(Number.isFinite(m.deltaAnteil) && m.deltaAnteil >= 0 ? m.deltaAnteil * s.phi : s.delta, 1)}°`, 12, Y(z) + 39);
       } else g.fillText(`${i + 1}`, 12, Y(z) + 12);
       z += s.d;
     });
@@ -205,18 +205,20 @@ class SchichtListe {
         const e = document.createElement("input"); e.type = "number"; e.step = "any"; e.inputMode = "decimal";
         e.value = Number.isFinite(s[k]) ? s[k] : ""; if (opt.platz) e.placeholder = opt.platz;
         e.addEventListener("input", () => { s[k] = e.value === "" ? NaN : parseFloat(e.value); this.bei(); });
+        if (opt.nur) l.dataset.nur = opt.nur;                      // nur anzeigen, wenn für die Erddruckart relevant (sichtbar.js)
         l.appendChild(e); (opt.ziel || raster).appendChild(l); return e;
       };
-      feld("d", "Dicke d [m]"); feld("g", "γ [kN/m³]"); feld("gs", "γ′ (unter GW) [kN/m³]", { platz: "γ − 10" });
-      feld("phi", "φ′ [°]"); feld("c", "c′ [kN/m²]"); const fd = feld("delta", "δ Wandreibung [°]");
+      feld("d", "Dicke d [m]"); feld("g", "γ [kN/m³]"); feld("gs", "γ′ (unter GW) [kN/m³]", { platz: "γ − 10", nur: "ed-gw=*" });
+      feld("phi", "φ′ [°]"); feld("c", "c′ [kN/m²]", { nur: "ed-art=aktiv|erhoeht|passiv" });
+      const fd = feld("delta", "δ Wandreibung [°]", { nur: "ed-art=aktiv|erhoeht|passiv" });
       karte.appendChild(raster);
       const det = document.createElement("details"); det.innerHTML = "<summary>Erddruckbeiwerte (leer = berechnen)</summary>";
       const r2 = document.createElement("div"); r2.className = "sw-kfelder";
       const f = {
         delta: fd,
-        ka: feld("ka", "K<sub>agh</sub> aktiv", { ziel: r2 }),
-        k0: feld("k0", "K<sub>0h</sub> Ruhe", { ziel: r2 }),
-        kp: feld("kp", "K<sub>pgh</sub> passiv", { ziel: r2 }),
+        ka: feld("ka", "K<sub>agh</sub> aktiv", { ziel: r2, nur: "ed-art=aktiv|erhoeht" }),
+        k0: feld("k0", "K<sub>0h</sub> Ruhe", { ziel: r2, nur: "ed-art=ruhe|erhoeht" }),
+        kp: feld("kp", "K<sub>pgh</sub> passiv", { ziel: r2, nur: "ed-art=passiv" }),
       };
       det.appendChild(r2); karte.appendChild(det);
       this.platz.push(f);
@@ -341,20 +343,15 @@ class ErddruckSeite {
   /** Auswahl der Wandbewegungsart je Erddruckart (aktiv: Tab. C.1, passiv: Tab. D.1); bei Ruhedruck/erhöht ausgeblendet. */
   _wandOptionen(art, wahl) {
     const sel = document.getElementById("ed-wand"), liste = ErddruckSeite.WAND[art];
-    document.getElementById("ed-wand-label").hidden = !liste;
-    if (!liste) { sel.innerHTML = ""; document.getElementById("ed-paf-label").hidden = true; return; }
+    if (!liste) { sel.innerHTML = ""; return; }
     if (sel.dataset.art !== art || sel.options.length !== liste.length) {
       sel.innerHTML = liste.map(([k, t]) => `<option value="${k}">${t}</option>`).join(""); sel.dataset.art = art;
     }
     sel.value = liste.some(([k]) => k === wahl) ? wahl : liste[0][0];
-    document.getElementById("ed-paf-label").hidden = !(art === "passiv" && sel.value === "a");
   }
 
   aktualisiere() {
     this._wandOptionen(document.getElementById("ed-art").value, document.getElementById("ed-wand").value);
-    const vg = document.getElementById("ed-mobart").value === "vogt";                // Vogt: α-Feld, s_B nicht nötig
-    document.getElementById("ed-vogta-label").hidden = !vg;
-    document.getElementById("ed-mobsb").parentElement.hidden = vg;
     const m = this.modell(), box = document.getElementById("ed-ergebnis");
     if (this.speicher) this.speicher.sichern();
     const rechner = new Erddruck(m), erg = rechner.berechne();

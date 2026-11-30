@@ -316,6 +316,17 @@ const INFO = {
     ],
     text: "Nur Flachdächer (−5° bis +5°); abgerundete oder abgeschrägte Traufen, Pult-, Sattel- und Walmdächer sind nicht enthalten. Werte aus Sekundärquellen – vor Verwendung gegen DIN EN 1991-1-4/NA prüfen.",
   },
+  windHindernis: {
+    titel: "Windlast auf Wände, Geländer und Tafeln",
+    formeln: [
+      "Freistehende Wand/Brüstung (7.4.1): w = c<sub>p,net</sub>·q<sub>p</sub>(z<sub>e</sub> = h + z<sub>u</sub>); Linienlast = w·h; Zonen A, B, C, D im Abstand 0,3h / 1,0h / 2,0h von jedem freien Ende (Bild 7.19), die ungünstigere Zone gilt",
+      "c<sub>p,net</sub> (φ = 1) für l/h = 3 / 5 / 10: A 2,3/2,9/3,4; B 1,4/1,8/2,1; C 1,2/1,4/1,7; D 1,2 – dazwischen linear; mit Rückkehrecke (Länge ≥ h): A 2,1; B 1,8; C 1,4; D 1,2; φ = 0,8: 1,2",
+      "Geländer/Gitter: w = c<sub>f</sub>·q<sub>p</sub>·φ (auf Bruttofläche), c<sub>f</sub> vorgegeben",
+      "Anzeigetafel (7.4.3): F = c<sub>f</sub>·q<sub>p</sub>·b·h mit c<sub>f</sub> = 1,8, z<sub>e</sub> = z<sub>g</sub> + h/2, Ausmitte e = 0,25·b",
+    ],
+    text: "Werte aus einem Textauszug der DIN EN 1991-1-4 (Tab. 7.9, Abschn. 7.4); die Tabelle war teilweise schlecht lesbar – bitte gegen die Norm/NA prüfen. Für Geländer und Gitter stehen die Beiwerte nur in den Bildern 7.33–7.35: c<sub>f</sub> wird deshalb eingegeben (Voreinstellung 2,0 ist eine Annahme). Tafeln mit z<sub>g</sub> ≤ h/4 und b/h > 1 wie Wand behandeln.",
+    normen: ["DIN EN 1991-1-4:2010 mit NA, 7.4 (Tab. 7.9, Bild 7.19), 7.4.3, 7.11"],
+  },
   erdVogt: {
     titel: "Mobilisierter Erdwiderstand nach Vogt (RE-ING)",
     formeln: [
@@ -323,7 +334,7 @@ const INFO = {
       "starre Wand, Fußpunktdrehung: v(z) = s<sub>h</sub>·(1 − z/h); e<sub>ph,mob</sub>(z) = K<sub>ph,mob</sub>(z)·γ·z",
       "α = 0,02 für Hinterfüllung nach RiZ Was 7; im Grenzzustand der Gebrauchstauglichkeit s<sub>h</sub> ≤ 1 % von h",
     ],
-    text: "K<sub>ph</sub> mit δ = −⅔·φ′ (bei φ′ ≥ 30° gekrümmte Gleitfläche, DIN 4085 oder Caquot-Kérisel). Die Pregl-Werte liegen etwas unter den Caquot-Kérisel-Werten (z. B. φ′ = 35°, δ = −⅔φ′: 7,3 gegenüber etwa 8); bei Bedarf K<sub>p</sub> je Schicht manuell vorgeben. Der Ansatz gilt für den Anteil aus Bodeneigengewicht; er wird hier auch auf Auflast und Kohäsion angewendet.",
+    text: "K<sub>ph</sub> mit δ = −⅔·φ′ (bei φ′ ≥ 30° gekrümmte Gleitfläche, DIN 4085 oder Caquot-Kérisel). Die Pregl-Werte liegen etwas unter den Caquot-Kérisel-Werten (z. B. φ′ = 35°, δ = −⅔φ′: 7,3 gegenüber etwa 8); bei Bedarf K<sub>p</sub> je Schicht manuell vorgeben. Der Ansatz gilt für den Anteil aus Bodeneigengewicht; er wird hier auch auf Auflast und Kohäsion angewendet (Annahme, nicht in der Norm: Auflast über Ersatztiefe z<sub>eq</sub> = z + p/γ<sub>1</sub>).",
     normen: ["RE-ING Teil 2 Brücken, Abschnitt 5, 2.3, Gl. (1), (2); Vogt"],
   },
   erdWand: {

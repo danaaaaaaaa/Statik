@@ -146,3 +146,8 @@ St.-Venant-Torsion: Eingabe T [kNm] je Reiter, Kennwerte I_t/W_t (I, U, T, Hohlp
 - Passiver Erddruck: gekrümmte Gleitflächen nach Pregl/Sokolowski (DIN 4085:2017 Gl. 41–43, Tab. 3) mit K_pgh, K_pph, K_pch, gültig auch für α ≠ 0 und β ≠ 0 (ersetzt die Log-Spirale).
 - Erddruck: Art der Wandbewegung (DIN 4085:2017 Tab. C.1 aktiv: a–d mit Umlagerung bei gleicher Kraft; Tab. D.1 passiv: a–c mit Kraftabminderung).
 - Erddruck: mobilisierter Erdwiderstand nach Vogt (RE-ING Teil 2, 2.3, Gl. 1/2) als Alternative zum Parabelansatz.
+
+## Version 21: Hindernisse im Wind, programmweite Sichtbarkeit
+- Wind: Art „Gebäude / freistehende Wand (Zonen A–D, Rückkehr, φ) / Geländer-Gitter (c_f vorgegeben) / Anzeigetafel (c_f = 1,8, Ausmitte 0,25b)“ nach EN 1991-1-4, 7.4 (Werte gegen Norm prüfen).
+- Neu `sichtbar.js` (Klasse Sichtbarkeit): Felder mit `data-nur="id=wert|wert;id2=!wert||…"` werden ausgeblendet, wenn sie für die Auswahl nicht zur Berechnung beitragen (Erddruck, Wind, Schweißnaht, Massivbau, Statik).
+- Vogt: Auflast über Ersatztiefe z_eq = z + p/γ₁ mobilisiert (Annahme); Legende zeigt wirksames δ.

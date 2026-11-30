@@ -56,6 +56,19 @@ const CPE_FLACH = {
   H: [[-0.7, -1.2], [-0.7, -1.2], [-0.7, -1.2], [-0.7, -1.2]],
 };
 
+/**
+ * Nettodruckbeiwerte c_p,net freistehender Wände und Brüstungen, Völligkeitsgrad φ = 1 (DIN EN 1991-1-4, Tab. 7.9, empfohlene Werte);
+ * Stützstellen l/h = 3, 5, 10 (dazwischen linear), Zonen A–D; `rueck`: Wand mit Rückkehrecken der Länge ≥ h; φ = 0,8: überall 1,2.
+ */
+const CPE_NET_WAND = {
+  lh: [3, 5, 10],
+  A: [2.3, 2.9, 3.4], B: [1.4, 1.8, 2.1], C: [1.2, 1.4, 1.7], D: [1.2, 1.2, 1.2],
+  rueck: { A: 2.1, B: 1.8, C: 1.4, D: 1.2 }, durchlaessig: 1.2,
+  zonenEnde: [0.3, 1.0, 2.0],            // Zonenränder A | B | C | D vom freien Wandende in Vielfachen von h (Bild 7.19)
+};
+/** Kraftbeiwert von Anzeigetafeln (7.4.3) und Ausmitte e = 0,25·b */
+const CF_TAFEL = 1.8, E_TAFEL = 0.25;
+
 /** Innendruckbeiwerte ohne dominante Öffnung (NA): Überdruck innen / Unterdruck innen */
 const CPI = { plus: 0.2, minus: -0.3 };
 
@@ -100,21 +113,31 @@ class Windkalk {
 
   /** Prüfung der Eingaben; liefert Fehlertext oder null. */
   static pruefe(m) {
-    if (!(m.h > 0 && m.b > 0 && m.d > 0)) return "Höhe h, Breite b und Tiefe d müssen größer als 0 sein.";
+    const gebaeude = !m.bau || m.bau === "gebaeude", hobj = gebaeude ? m.h + (m.dach === "attika" ? m.hp : 0) : (m.ozu || 0) + (m.oh || 0);
+    if (gebaeude && !(m.h > 0 && m.b > 0 && m.d > 0)) return "Höhe h, Breite b und Tiefe d müssen größer als 0 sein.";
     if (!(m.zone >= 1 && m.zone <= 4)) return "Windzone 1 bis 4 wählen.";
     if (!(m.nn >= 0)) return "Geländehöhe über NN darf nicht negativ sein.";
     if (m.nn > 1100) return "Über 1100 m ü. NN sind nach NA besondere Überlegungen erforderlich – keine Berechnung.";
     if (m.gel === "nordsee" && m.zone !== 4) return "Inseln der Nordsee: Profil gilt nur für Windzone 4.";
     if (m.verf === "einfach") {
       if (!WIND_EINFACH[m.gel]) return "Das vereinfachte Verfahren gilt nur für Binnenland und Küste/Ostsee-Inseln.";
-      if (m.h + (m.dach === "attika" ? m.hp : 0) > 25) return "Vereinfachtes Verfahren nur für Gebäudehöhen bis 25 m.";
+      if (hobj > 25) return "Vereinfachtes Verfahren nur für Höhen bis 25 m.";
       if (m.gel === "kueste" && m.zone < 2) return "Küstenprofil (vereinfacht) gilt nur für die Windzonen 2 bis 4.";
     }
-    if (m.dach === "attika" && !(m.hp >= 0)) return "Attikahöhe h_p muss ≥ 0 sein.";
+    if (gebaeude) return m.dach === "attika" && !(m.hp >= 0) ? "Attikahöhe h_p muss ≥ 0 sein." : null;
+    if (!(m.oh > 0 && m.ol > 0)) return m.bau === "tafel" ? "Höhe h und Breite b der Tafel müssen größer als 0 sein." : "Höhe h und Länge l müssen größer als 0 sein.";
+    if (!(m.ozu >= 0)) return "Die Höhe der Unterkante über Gelände darf nicht negativ sein.";
+    if (m.bau === "wand" && !(m.ophi >= 0.8 && m.ophi <= 1)) return "Wand: Völligkeitsgrad φ zwischen 0,8 und 1 (darunter als Geländer/Gitter behandeln).";
+    if (m.bau === "gelaender" && !(m.ophi > 0 && m.ophi <= 1)) return "Völligkeitsgrad φ zwischen 0 und 1 eingeben.";
+    if (m.bau === "gelaender" && !(m.ocf > 0)) return "Kraftbeiwert c_f > 0 eingeben.";
+    if (m.bau === "wand" && m.olr < 0) return "Die Rückkehrlänge darf nicht negativ sein.";
     return null;
   }
 
   /** q_p an der Bezugshöhe ze (genau) bzw. konstanter Wert für das ganze Gebäude (vereinfacht). */
+  /** q_p für Hindernisse in der Bezugshöhe ze: genau (Profil) bzw. vereinfachter Tabellenwert für die Höhe ze. */
+  static qpBei(m, ze) { return m.verf === "einfach" ? Windkalk.qpEinfach(m, ze) : Windkalk.qpGenau(m, Math.max(ze, 0.5)); }
+
   static qp(m, ze) { return m.verf === "einfach" ? Windkalk.qpEinfach(m, m.h + (m.dach === "attika" ? m.hp : 0)) : Windkalk.qpGenau(m, ze); }
 
   /**
@@ -159,8 +182,54 @@ class Windkalk {
     return { e, aF, tF, bH, AF: F, AG: G, AH: H, AI: I };
   }
 
+  /** c_p,net der Wandzonen A–D für l/h, Rückkehrlänge lr (0 … h) und Völligkeitsgrad φ (0,8 … 1). */
+  static cpNetWand(lh, lam, phi) {
+    const r = {};
+    for (const z of "ABCD") {
+      const frei = Windkalk.interp(CPE_NET_WAND.lh, CPE_NET_WAND[z], lh), c1 = frei + lam * (CPE_NET_WAND.rueck[z] - frei);
+      r[z] = CPE_NET_WAND.durchlaessig + (c1 - CPE_NET_WAND.durchlaessig) * (phi - 0.8) / 0.2;
+    }
+    return r;
+  }
+
+  /** Zoneneinteilung entlang der Wandlänge: von beiden freien Enden Zonen A, B, C, D; im Überlappungsbereich gilt die ungünstigere. */
+  static wandSegmente(l, h) {
+    const r = CPE_NET_WAND.zonenEnde.map(f => f * h), kn = new Set([0, l]);
+    for (const x of r) { if (x < l) kn.add(x); if (l - x > 0) kn.add(l - x); }
+    const xs = [...kn].filter(x => x >= 0 && x <= l).sort((a, b) => a - b), idx = d => (d < r[0] ? 0 : d < r[1] ? 1 : d < r[2] ? 2 : 3), seg = [];
+    for (let i = 0; i < xs.length - 1; i++) {
+      if (xs[i + 1] - xs[i] < 1e-9) continue;
+      const m = (xs[i] + xs[i + 1]) / 2, k = Math.min(idx(m), idx(l - m));
+      if (seg.length && seg[seg.length - 1].k === k) seg[seg.length - 1].bis = xs[i + 1]; else seg.push({ von: xs[i], bis: xs[i + 1], k, zone: "ABCD"[k] });
+    }
+    return seg;
+  }
+
+  /** Windlast auf Hindernisse: freistehende Wand/Brüstung (7.4.1), Geländer/Gitter (c_f vorgegeben), Anzeigetafel (7.4.3). */
+  static berechneHindernis(m) {
+    const fehler = Windkalk.pruefe(m); if (fehler) return { fehler };
+    const h = m.oh, l = m.ol, zu = m.ozu || 0, nnMod = Windkalk.nnMod(m.nn), erg = { bau: m.bau, nnMod, qb: WINDZONEN[m.zone].q, vb: WINDZONEN[m.zone].v };
+    if (m.bau === "tafel") {
+      if (zu <= h / 4 && l / h > 1) return { fehler: "Tafel mit z_g ≤ h/4 und b/h > 1: nach 7.4.1 wie eine freistehende Wand behandeln (Art „Wand“ wählen)." };
+      const ze = zu + h / 2, qp = Windkalk.qpBei(m, ze);
+      return { ...erg, ze, qp, hRef: zu + h, marken: [{ z: ze, q: qp }], cf: CF_TAFEL, F: CF_TAFEL * qp * l * h, e: E_TAFEL * l, w: CF_TAFEL * qp };
+    }
+    const ze = zu + h, qp = Windkalk.qpBei(m, ze);
+    if (m.bau === "gelaender") {
+      const w = m.ocf * qp * m.ophi;                         // auf die Bruttofläche bezogen
+      return { ...erg, ze, qp, hRef: ze, marken: [{ z: ze, q: qp }], cf: m.ocf, w, qLinie: w * h, F: w * h * l };
+    }
+    const lam = Math.min(1, Math.max(0, (m.olr || 0) / h)), cp = Windkalk.cpNetWand(l / h, lam, m.ophi), seg = Windkalk.wandSegmente(l, h), zonen = [];
+    for (const z of "ABCD") {
+      const laenge = seg.filter(t => t.zone === z).reduce((a, t) => a + t.bis - t.von, 0);
+      if (laenge > 1e-9) zonen.push({ zone: z, laenge, cp: cp[z], w: qp * cp[z], qLinie: qp * cp[z] * h, F: qp * cp[z] * h * laenge });
+    }
+    return { ...erg, ze, qp, hRef: ze, marken: [{ z: ze, q: qp }], lam, seg, zonen, F: zonen.reduce((a, t) => a + t.F, 0) };
+  }
+
   /** Gesamtberechnung. @returns {{fehler?:string}|object} */
   static berechne(m) {
+    if (m.bau && m.bau !== "gebaeude") return Windkalk.berechneHindernis(m);
     const fehler = Windkalk.pruefe(m); if (fehler) return { fehler };
     const hges = m.h + (m.dach === "attika" ? m.hp : 0);
     const qpH = Windkalk.qp(m, m.h), qpD = Windkalk.qp(m, hges);
@@ -202,7 +271,7 @@ class WindZeichnung {
   zeichne(m, erg) {
     this.letzte = [m, erg];
     this._profil(m, erg);
-    this._plan(m, erg);
+    if (erg && !erg.fehler && erg.bau && erg.bau !== "gebaeude") this._planHindernis(m, erg); else this._plan(m, erg);
   }
 
   /** Profil: q_p über der Höhe (Kurve), Gebäudehöhe, gestaffelte Ansätze der Wand D. */
@@ -210,10 +279,11 @@ class WindZeichnung {
     const { g, w, h } = canvasVorbereiten(this.cp);
     if (!erg || erg.fehler || w < 80 || h < 80) return;
     const l = 46, r = 14, o = 16, u = 34;
-    const hmax = (m.h + (m.dach === "attika" ? m.hp : 0)) * 1.15;
+    const hind = erg.bau && erg.bau !== "gebaeude", strD = erg.strD || [];
+    const hmax = (hind ? erg.hRef : m.h + (m.dach === "attika" ? m.hp : 0)) * 1.15;
     const zs = Array.from({ length: 61 }, (_, i) => hmax * i / 60);
-    const qs = zs.map(z => Windkalk.qp(m, Math.max(z, 0.5)));
-    const qmax = Math.max(...qs, ...erg.strD.map(s => s.q)) * 1.08;
+    const qs = zs.map(z => hind ? Windkalk.qpBei(m, z) : Windkalk.qp(m, Math.max(z, 0.5)));
+    const qmax = Math.max(...qs, ...strD.map(s => s.q), ...(erg.marken || []).map(t => t.q)) * 1.08;
     const X = q => l + (w - l - r) * q / qmax, Y = z => h - u - (h - u - o) * z / hmax;
     g.font = "11px sans-serif"; g.strokeStyle = "#999"; g.fillStyle = "#555"; g.lineWidth = 1;
     g.beginPath(); g.moveTo(l, o); g.lineTo(l, h - u); g.lineTo(w - r, h - u); g.stroke();
@@ -226,6 +296,15 @@ class WindZeichnung {
     // Kurve q_p(z)
     g.strokeStyle = "#1f4e79"; g.lineWidth = 2; g.beginPath();
     zs.forEach((z, i) => i ? g.lineTo(X(qs[i]), Y(z)) : g.moveTo(X(qs[i]), Y(z))); g.stroke();
+    if (hind) {                                           // Hindernis: Höhenbereich als Band, Bezugshöhe z_e mit q_p
+      const zu = m.ozu || 0, z2 = zu + m.oh;
+      g.fillStyle = "rgba(211,84,0,.22)"; g.fillRect(l + 2, Y(z2), 8, Y(zu) - Y(z2));
+      g.strokeStyle = "#d35400"; g.lineWidth = 1.6; g.setLineDash([4, 3]);
+      for (const t of erg.marken) { g.beginPath(); g.moveTo(l, Y(t.z)); g.lineTo(X(t.q), Y(t.z)); g.stroke(); }
+      g.setLineDash([]); g.fillStyle = "#d35400"; g.textAlign = "left";
+      for (const t of erg.marken) g.fillText(`z_e = ${fmt(t.z, 1)} m: q_p = ${fmt(t.q, 3)}`, Math.min(X(t.q) + 4, w - 120), Y(t.z) - 5);
+      return;
+    }
     // Gebäudehöhe und Staffelung der Luvwand D (Stufen)
     g.setLineDash([4, 3]); g.strokeStyle = "#888"; g.lineWidth = 1;
     g.beginPath(); g.moveTo(l, Y(m.h)); g.lineTo(w - r, Y(m.h)); g.stroke(); g.setLineDash([]);
@@ -236,6 +315,38 @@ class WindZeichnung {
     g.fillStyle = "#d35400"; g.textAlign = "left";
     for (const s of erg.strD) g.fillText(`${fmt(s.q, 2)}`, X(s.q) + 4, Y((s.von + s.bis) / 2) + 4);
     g.fillStyle = "#555"; g.fillText(`h = ${fmt(m.h, 1)} m`, l + 6, Y(m.h) - 4);
+  }
+
+  /** Skizzen der Hindernisse: Wand in der Ansicht mit Zonen, Geländer/Gitter und Tafel schematisch. */
+  _planHindernis(m, erg) {
+    const { g, w, h } = canvasVorbereiten(this.cg);
+    if (w < 80 || h < 80) return;
+    const FARBE = { A: "#c0392b", B: "#e67e22", C: "#f1c40f", D: "#2e86c1" };
+    const l = m.ol, hh = m.oh, rand = 40, sk = Math.min((w - 2 * rand) / l, (h - 2 * rand - 20) / hh), bw = l * sk, bh = hh * sk, x0 = (w - bw) / 2, y0 = (h - bh) / 2 - 6;
+    g.font = "11px sans-serif"; g.lineWidth = 1; g.textAlign = "center";
+    g.strokeStyle = "#8a7f6a"; g.beginPath(); g.moveTo(10, y0 + bh); g.lineTo(w - 10, y0 + bh); g.stroke();   // Gelände
+    g.fillStyle = "#222";
+    if (erg.bau === "wand") {
+      for (const t of erg.seg) { g.fillStyle = FARBE[t.zone]; g.fillRect(x0 + t.von * sk, y0, (t.bis - t.von) * sk, bh); }
+      g.strokeStyle = "#444"; g.strokeRect(x0, y0, bw, bh); g.fillStyle = "#222";
+      for (const t of erg.seg) if ((t.bis - t.von) * sk > 18) g.fillText(t.zone, x0 + (t.von + t.bis) / 2 * sk, y0 + bh / 2 + 4);
+      g.fillText(`l = ${fmt(l, 1)} m`, x0 + bw / 2, y0 + bh + 16);
+      g.save(); g.translate(x0 - 8, y0 + bh / 2); g.rotate(-Math.PI / 2); g.fillText(`h = ${fmt(hh, 1)} m`, 0, 0); g.restore();
+    } else if (erg.bau === "gelaender") {
+      g.strokeStyle = "#555"; g.lineWidth = 1.5; g.strokeRect(x0, y0, bw, bh);
+      g.lineWidth = 1; const n = Math.max(2, Math.round(bw / 14));
+      for (let i = 1; i < n; i++) { g.beginPath(); g.moveTo(x0 + bw * i / n, y0); g.lineTo(x0 + bw * i / n, y0 + bh); g.stroke(); }
+      g.beginPath(); g.moveTo(x0, y0 + bh * 0.5); g.lineTo(x0 + bw, y0 + bh * 0.5); g.stroke();
+      g.fillText(`l = ${fmt(l, 1)} m, h = ${fmt(hh, 1)} m, φ = ${fmt(m.ophi, 2)}`, x0 + bw / 2, y0 + bh + 16);
+    } else {                                              // Tafel: Ansicht mit Mast, Kraft F exzentrisch um e
+      const zg = (m.ozu || 0), skz = Math.min(sk, (h - 2 * rand - 20) / (zg + hh)), ty = y0 + bh - 0, top = ty - (zg + hh) * skz + (zg + hh) * skz - hh * skz;
+      const yb = y0 + bh, yu = yb - zg * skz, yo = yu - hh * skz, tb = l * skz, tx = (w - tb) / 2;
+      g.fillStyle = "#e5ecf4"; g.fillRect(tx, yo, tb, yu - yo); g.strokeStyle = "#1f4e79"; g.lineWidth = 1.6; g.strokeRect(tx, yo, tb, yu - yo);
+      g.beginPath(); g.moveTo(w / 2, yu); g.lineTo(w / 2, yb); g.stroke();
+      const ex = w / 2 + erg.e * skz; g.strokeStyle = "#d35400"; g.fillStyle = "#d35400"; g.beginPath(); g.moveTo(ex, yo + (yu - yo) / 2); g.lineTo(ex, yo + (yu - yo) / 2 - 16); g.stroke();
+      g.fillText(`F, e = ${fmt(erg.e, 2)} m`, ex, yo + (yu - yo) / 2 - 20);
+      g.fillStyle = "#222"; g.fillText(`b = ${fmt(l, 1)} m, h = ${fmt(hh, 1)} m, z_g = ${fmt(zg, 1)} m`, w / 2, yb + 16);
+    }
   }
 
   /** Grundriss mit Wandzonen (farbige Kanten) und Dachzonen (Flächen); Wind von links. */
@@ -286,7 +397,7 @@ class WindZeichnung {
 
 /** Seite „Lastermittlung › Wind“ */
 class WindSeite {
-  static FELDER = ["wi-zone", "wi-gel", "wi-verf", "wi-nn", "wi-h", "wi-b", "wi-d", "wi-dach", "wi-hp", "wi-innen", "wi-z"];
+  static FELDER = ["wi-zone", "wi-gel", "wi-verf", "wi-nn", "wi-h", "wi-b", "wi-d", "wi-dach", "wi-hp", "wi-innen", "wi-z", "wi-bau", "wi-oh", "wi-ol", "wi-ozu", "wi-ophi", "wi-olr", "wi-ocf"];
 
   constructor() {
     this.zeichnung = new WindZeichnung(document.getElementById("wi-profil"), document.getElementById("wi-plan"));
@@ -298,7 +409,7 @@ class WindSeite {
       setzen: m => { this.lade(m); if (this.verlauf) this.verlauf.neu(); this.aktualisiere(); },
     });
     const start = this.speicher.start();
-    this.lade(start && start.h ? start : WindSeite.BEISPIEL());
+    this.lade(start && (start.h || start.oh) ? start : WindSeite.BEISPIEL());
     this.verlauf = new Verlauf({
       holen: () => JSON.stringify(this.modell()),
       setzen: t => { this.lade(JSON.parse(t)); this.aktualisiere(); },
@@ -306,32 +417,64 @@ class WindSeite {
     this.aktualisiere();
   }
 
-  static BEISPIEL() { return { zone: 2, gel: "binnen", verf: "genau", nn: 0, h: 12, b: 20, d: 10, dach: "flach", hp: 0.5, innen: true, z: 10 }; }
+  static BEISPIEL() { return { zone: 2, gel: "binnen", verf: "genau", nn: 0, h: 12, b: 20, d: 10, dach: "flach", hp: 0.5, innen: true, z: 10, bau: "gebaeude", oh: 2, ol: 10, ozu: 0, ophi: 1, olr: 0, ocf: 2 }; }
 
   lade(m) {
     const s = (id, v) => { document.getElementById(id).value = v; };
     s("wi-zone", m.zone); s("wi-gel", m.gel); s("wi-verf", m.verf); s("wi-nn", m.nn); s("wi-h", m.h); s("wi-b", m.b); s("wi-d", m.d);
     s("wi-dach", m.dach); s("wi-hp", m.hp); s("wi-z", m.z);
     document.getElementById("wi-innen").checked = !!m.innen;
+    // Hindernisse (ältere gespeicherte Modelle ohne diese Felder → Gebäude)
+    const d = WindSeite.BEISPIEL();
+    s("wi-bau", m.bau || "gebaeude");
+    for (const [id, k] of [["wi-oh", "oh"], ["wi-ol", "ol"], ["wi-ozu", "ozu"], ["wi-ophi", "ophi"], ["wi-olr", "olr"], ["wi-ocf", "ocf"]]) s(id, m[k] !== undefined ? m[k] : d[k]);
   }
 
   modell() {
     const v = id => { const x = parseFloat(document.getElementById(id).value); return Number.isFinite(x) ? x : NaN; };
     return { zone: v("wi-zone"), gel: document.getElementById("wi-gel").value, verf: document.getElementById("wi-verf").value, nn: v("wi-nn") || 0,
       h: v("wi-h"), b: v("wi-b"), d: v("wi-d"), dach: document.getElementById("wi-dach").value, hp: v("wi-hp") || 0,
-      innen: document.getElementById("wi-innen").checked, z: v("wi-z") };
+      innen: document.getElementById("wi-innen").checked, z: v("wi-z"),
+      bau: document.getElementById("wi-bau").value, oh: v("wi-oh"), ol: v("wi-ol"), ozu: v("wi-ozu") || 0, ophi: v("wi-ophi"), olr: v("wi-olr") || 0, ocf: v("wi-ocf") };
   }
 
   zeige() { Kopfleiste.setze(this.verlauf); this.aktualisiere(); }
 
   aktualisiere() {
     const m = this.modell(), box = document.getElementById("wi-ergebnis");
-    document.getElementById("wi-hp-label").hidden = m.dach !== "attika";
+    // Beschriftungen der Hindernisfelder je nach Art (Sichtbarkeit selbst regelt data-nur)
+    const txt = (id, t) => { const e = document.getElementById(id); if (e) e.textContent = t; };
+    txt("wi-ol-text", m.bau === "tafel" ? "Breite b [m]" : "Länge l [m]"); txt("wi-ozu-text", m.bau === "tafel" ? "Höhe Unterkante z_g [m]" : "Höhe Unterkante über Gelände [m]");
+    txt("wi-ophi-text", "Völligkeitsgrad φ [–]");
     if (this.speicher) this.speicher.sichern();
     const erg = Windkalk.berechne(m);
     this.zeichnung.zeichne(m, erg);
-    box.innerHTML = erg.fehler ? `<span class="fehler">${erg.fehler}</span>` : this._html(m, erg);
+    box.innerHTML = erg.fehler ? `<span class="fehler">${erg.fehler}</span>` : (erg.bau && erg.bau !== "gebaeude" ? this._htmlHindernis(m, erg) : this._html(m, erg));
     if (this.verlauf) this.verlauf.merke();
+  }
+
+  /** Ergebnisanzeige für freistehende Wand, Geländer/Gitter und Anzeigetafel. */
+  _htmlHindernis(m, e) {
+    const f = (v, d = 2) => fmt(v, d);
+    let h = `<h3>Geschwindigkeitsdruck ${infoBtn("windQp")}</h3><table>`;
+    h += `<tr><td>Windzone ${m.zone}: v<sub>b,0</sub> / q<sub>b</sub></td><td>${f(e.vb, 1)} m/s / ${f(e.qb, 2)}</td><td>kN/m²</td></tr>`;
+    if (e.nnMod !== 1) h += `<tr><td>Höhenfaktor NN<sub>mod</sub></td><td>${f(e.nnMod, 3)}</td><td></td></tr>`;
+    h += `<tr><td>q<sub>p</sub>(z<sub>e</sub> = ${f(e.ze, 2)} m)</td><td><b>${f(e.qp, 3)}</b></td><td>kN/m²</td></tr></table>`;
+    h += `<h3>${{ wand: "Freistehende Wand / Brüstung", gelaender: "Geländer / Gitter", tafel: "Anzeigetafel" }[m.bau]} ${infoBtn("windHindernis")}</h3>`;
+    if (m.bau === "wand") {
+      h += `<p class="hinweis">l/h = ${f(m.ol / m.oh, 2)}, Rückkehrlänge ${f(m.olr, 2)} m (Faktor ${f(e.lam, 2)}), φ = ${f(m.ophi, 2)}. Resultierende Netto-Druckbeiwerte (Druck + Sog), Zonen von beiden freien Enden, ungünstigere Zone maßgebend.</p>`;
+      h += "<table><tr><th>Zone</th><th>Länge [m]</th><th>c<sub>p,net</sub></th><th>w [kN/m²]</th><th>Linienlast [kN/m]</th><th>Kraft [kN]</th></tr>";
+      for (const z of e.zonen) h += `<tr><td><b>${z.zone}</b></td><td>${f(z.laenge, 2)}</td><td>${f(z.cp, 2)}</td><td><b>${f(z.w, 3)}</b></td><td>${f(z.qLinie, 2)}</td><td>${f(z.F, 1)}</td></tr>`;
+      h += `</table><p class="hinweis">Gesamtkraft F = ${f(e.F, 1)} kN. Linienlast = w·h am Wandkopf-Bezug, Angriff in halber Höhe.</p>`;
+    } else if (m.bau === "gelaender") {
+      h += `<table><tr><td>Kraftbeiwert c<sub>f</sub> (vorgegeben)</td><td>${f(e.cf, 2)}</td><td></td></tr><tr><td>w = c<sub>f</sub>·q<sub>p</sub>·φ</td><td><b>${f(e.w, 3)}</b></td><td>kN/m²</td></tr>
+        <tr><td>Linienlast w·h</td><td><b>${f(e.qLinie, 2)}</b></td><td>kN/m</td></tr><tr><td>Gesamtkraft F (l = ${f(m.ol, 1)} m)</td><td>${f(e.F, 1)}</td><td>kN</td></tr></table>`;
+      h += `<p class="hinweis">c<sub>f</sub> ist eine Eingabe (Voreinstellung 2,0 = Annahme) – Werte für Gitter/Fachwerke aus DIN EN 1991-1-4, Bilder 7.33–7.35, selbst prüfen. Bei φ ≥ 0,8 alternativ wie Wand rechnen.</p>`;
+    } else {
+      h += `<table><tr><td>Kraftbeiwert c<sub>f</sub></td><td>${f(e.cf, 2)}</td><td></td></tr><tr><td>Windkraft F = c<sub>f</sub>·q<sub>p</sub>·b·h</td><td><b>${f(e.F, 1)}</b></td><td>kN</td></tr>
+        <tr><td>Ausmitte e = 0,25·b</td><td>${f(e.e, 2)}</td><td>m</td></tr><tr><td>Torsionsmoment M = F·e</td><td>${f(e.F * e.e, 1)}</td><td>kNm</td></tr></table>`;
+    }
+    return h;
   }
 
   _html(m, e) {

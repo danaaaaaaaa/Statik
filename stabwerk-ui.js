@@ -777,6 +777,10 @@ class StatikSeite {
   /** Kombination wählen, rechnen und anzeigen. */
   aktualisiere() {
     const m = this.modell(), box = document.getElementById("sw-ergebnis"), art = document.getElementById("sw-art").value;
+    // Hilfsmarken für die Sichtbarkeit von Eingabefeldern (E, γ, γ_Q, γ_A nur bei Bedarf)
+    const marke = (id, an) => { document.getElementById(id).value = an ? "1" : "0"; };
+    marke("sw-fl-man", m.staebe.some(t => !(Number(t.q) > 0))); marke("sw-fl-A", m.gruppen.some(g => g.art === "A")); marke("sw-fl-Q", m.gruppen.some(g => g.art === "Q"));
+    Sichtbarkeit.anwenden();
     this.speicher.slots[this.speicher.aktiv] = JSON.parse(JSON.stringify(m)); this._speichern();
     this._unbestimmtheit(m);
     this._bettung = m.bettung;

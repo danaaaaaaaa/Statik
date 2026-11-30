@@ -66,33 +66,37 @@
               <option value="ruhe">Erdruhedruck</option>
               <option value="passiv">Passiver Erddruck</option>
             </select></label>
-          <label id="ed-wand-label"><span>Art der Wandbewegung <button type="button" class="info" data-info="erdWand">i</button></span><select id="ed-wand"></select></label>
-          <label id="ed-paf-label" hidden><span>E<sub>p</sub><sup>a</sup>/E<sub>p</sub><sup>b</sup> (0,5 … 0,667)</span><input type="number" id="ed-paf" value="0.5" min="0.5" max="0.667" step="any"></label>
+          <label id="ed-wand-label" data-nur="ed-art=aktiv||ed-art=passiv;ed-mobart=parabel"><span>Art der Wandbewegung <button type="button" class="info" data-info="erdWand">i</button></span><select id="ed-wand"></select></label>
+          <label id="ed-paf-label" data-nur="ed-art=passiv;ed-wand=a;ed-mobart=parabel"><span>E<sub>p</sub><sup>a</sup>/E<sub>p</sub><sup>b</sup> (0,5 … 0,667)</span><input type="number" id="ed-paf" value="0.5" min="0.5" max="0.667" step="any"></label>
           <label><span>Faktor auf den Erddruck [–] <button type="button" class="info" data-info="erddruck">i</button></span><input type="number" id="ed-faktor" value="1" min="0" step="any"></label>
           <label><span>Geländeneigung β [°]</span><input type="number" id="ed-beta" value="0" min="0" step="any"></label>
-          <label><span>Wandneigung α [°] (+ = Kopf vom Boden weg)</span><input type="number" id="ed-alpha" value="0" step="any"></label>
-          <label><span>Wandreibung δ aus φ′ <button type="button" class="info" data-info="erdDelta">i</button></span><select id="ed-delta">
+          <label data-nur="ed-art=aktiv|erhoeht|passiv"><span>Wandneigung α [°] (+ = Kopf vom Boden weg)</span><input type="number" id="ed-alpha" value="0" step="any"></label>
+          <label data-nur="ed-art=aktiv|erhoeht|passiv"><span>Wandreibung δ aus φ′ <button type="button" class="info" data-info="erdDelta">i</button></span><select id="ed-delta">
             <option value="manuell">je Schicht eingeben</option><option value="0">δ = 0 (glatt)</option><option value="1/3">δ = ⅓·φ′</option>
             <option value="1/2">δ = ½·φ′</option><option value="2/3">δ = ⅔·φ′ (rau)</option><option value="1">δ = φ′ (verzahnt)</option></select></label>
-          <label><span>Mindesterddruck: φ′<sub>min</sub> [°] (leer = aus)</span><input type="number" id="ed-phimin" value="" min="0" step="any"></label>
-          <label><span>Verdichtung: Walzenlast P′ [kN/m] (leer = aus)</span><input type="number" id="ed-verd" value="" min="0" step="any"></label>
+          <label data-nur="ed-art=aktiv|erhoeht"><span>Mindesterddruck: φ′<sub>min</sub> [°] (leer = aus)</span><input type="number" id="ed-phimin" value="" min="0" step="any"></label>
+          <label data-nur="ed-art=aktiv|erhoeht"><span>Verdichtung: Walzenlast P′ [kN/m] (leer = aus)</span><input type="number" id="ed-verd" value="" min="0" step="any"></label>
           <label><span>Auflast p [kN/m²]</span><input type="number" id="ed-p" value="0" min="0" step="any"></label>
           <label><span>Grundwasser, Tiefe unter OK [m] (leer = keins)</span><input type="number" id="ed-gw" value="" min="0" step="any"></label>
-          <label class="cb" style="grid-column:1 / -1"><input type="checkbox" id="ed-wasser" checked> Wasserdruck zusätzlich ausweisen</label>
+          <label class="cb" data-nur="ed-gw=*" style="grid-column:1 / -1"><input type="checkbox" id="ed-wasser" checked> Wasserdruck zusätzlich ausweisen</label>
         </div>
+        <div data-nur="ed-art=passiv">
         <h2>Passiver Erddruck <button type="button" class="info" data-info="erdPassiv">i</button> <button type="button" class="info" data-info="erdVogt">i</button></h2>
         <div class="raster">
           <label><span>Gleitfläche</span><select id="ed-gleit"><option value="eben">eben (Coulomb)</option><option value="gekruemmt">gekrümmt (Pregl/Sokolowski)</option></select></label>
-          <label><span>Lagerungsdichte D [–] (0,3…1; für s<sub>p</sub>/h nach Tab. D.1)</span><input type="number" id="ed-dichte" value="" min="0" max="1" step="any"></label>
+          <label data-nur="ed-wand=a|c;ed-mobart=parabel"><span>Lagerungsdichte D [–] (0,3…1; für s<sub>p</sub>/h nach Tab. D.1)</span><input type="number" id="ed-dichte" value="" min="0" max="1" step="any"></label>
           <label><span>Mobilisierung</span><select id="ed-mobart"><option value="parabel">Parabelansatz (s, s<sub>B</sub>)</option><option value="vogt">nach Vogt (RE-ING, Kopfverschiebung s<sub>h</sub>)</option></select></label>
-          <label id="ed-vogta-label" hidden><span>Beiwert α (Vogt; RiZ Was 7: 0,02)</span><input type="number" id="ed-vogta" value="0.02" min="0" step="any"></label>
+          <label id="ed-vogta-label" data-nur="ed-mobart=vogt"><span>Beiwert α (Vogt; RiZ Was 7: 0,02)</span><input type="number" id="ed-vogta" value="0.02" min="0" step="any"></label>
           <label><span>Verschiebung s bzw. s<sub>h</sub> [cm] (leer = voll mobilisiert)</span><input type="number" id="ed-mobs" value="" min="0" step="any"></label>
-          <label><span>Bruchverschiebung s<sub>B</sub> [% von H]</span><input type="number" id="ed-mobsb" value="10" min="0" step="any"></label>
+          <label data-nur="ed-mobart=parabel;ed-mobs=*"><span>Bruchverschiebung s<sub>B</sub> [% von H]</span><input type="number" id="ed-mobsb" value="10" min="0" step="any"></label>
         </div>
+        </div>
+        <div data-nur="ed-art=aktiv|erhoeht">
         <h2>Linienlasten (Abstand von der Wand)</h2>
         <div id="ed-linien"></div>
         <h2>Streifenlasten</h2>
         <div id="ed-streifen"></div>
+        </div>
         <h2>Bodenschichten (von oben nach unten) <button type="button" class="info" data-info="erdSchicht">i</button></h2>
         <div id="ed-schichten"></div>
         <button type="button" id="ed-beispiel">Beispiel laden</button>
@@ -124,8 +128,19 @@
             </select></label>
           <label style="grid-column:1 / -1"><span>Verfahren</span>
             <select id="wi-verf"><option value="genau">genau (Profilformeln, Höhenstaffelung)</option><option value="einfach">vereinfacht (Tab. NA.B.3, h ≤ 25 m)</option></select></label>
-          <label><span>q<sub>p</sub> zusätzlich in Höhe z [m]</span><input type="number" id="wi-z" value="10" min="0" step="any"></label>
+          <label data-nur="wi-bau=gebaeude"><span>q<sub>p</sub> zusätzlich in Höhe z [m]</span><input type="number" id="wi-z" value="10" min="0" step="any"></label>
         </div>
+        <h2>Bauwerk / Hindernis</h2>
+        <div class="raster">
+          <label style="grid-column:1 / -1"><span>Art <button type="button" class="info" data-info="windHindernis">i</button></span>
+            <select id="wi-bau">
+              <option value="gebaeude">Gebäude (rechteckiger Grundriss)</option>
+              <option value="wand">Freistehende Wand / Lärmschutzwand / Brüstung</option>
+              <option value="gelaender">Geländer / Zaun / Gitter (durchlässig)</option>
+              <option value="tafel">Anzeigetafel / Schild</option>
+            </select></label>
+        </div>
+        <div data-nur="wi-bau=gebaeude">
         <h2>Gebäude (rechteckiger Grundriss) <button type="button" class="info" data-info="windWand">i</button></h2>
         <div class="raster">
           <label><span>Höhe h [m]</span><input type="number" id="wi-h" value="12" min="0" step="any"></label>
@@ -133,17 +148,29 @@
           <label><span>Tiefe d in Windrichtung [m]</span><input type="number" id="wi-d" value="10" min="0" step="any"></label>
           <label><span>Dach <button type="button" class="info" data-info="windDach">i</button></span>
             <select id="wi-dach"><option value="keins">kein Dach (nur Wände)</option><option value="flach">Flachdach, scharfkantig</option><option value="attika">Flachdach mit Attika</option></select></label>
-          <label id="wi-hp-label" hidden><span>Attikahöhe h<sub>p</sub> [m]</span><input type="number" id="wi-hp" value="0.5" min="0" step="any"></label>
+          <label id="wi-hp-label" data-nur="wi-dach=attika"><span>Attikahöhe h<sub>p</sub> [m]</span><input type="number" id="wi-hp" value="0.5" min="0" step="any"></label>
           <label class="cb" style="grid-column:1 / -1"><input type="checkbox" id="wi-innen" checked> Innendruck berücksichtigen (c<sub>pi</sub> = +0,2 / −0,3)</label>
         </div>
+        </div>
+        <div data-nur="wi-bau=wand|gelaender|tafel">
+        <h2>Abmessungen <button type="button" class="info" data-info="windHindernis">i</button></h2>
+        <div class="raster">
+          <label><span>Höhe h [m]</span><input type="number" id="wi-oh" value="4" min="0" step="any"></label>
+          <label><span id="wi-ol-text">Länge l [m]</span><input type="number" id="wi-ol" value="30" min="0" step="any"></label>
+          <label><span id="wi-ozu-text">Unterkante über Gelände [m]</span><input type="number" id="wi-ozu" value="0" min="0" step="any"></label>
+          <label data-nur="wi-bau=wand|gelaender"><span id="wi-ophi-text">Völligkeitsgrad φ [–]</span><input type="number" id="wi-ophi" value="1" min="0" max="1" step="any"></label>
+          <label data-nur="wi-bau=wand"><span>Länge der Rückkehr an beiden Enden [m] (0 = keine)</span><input type="number" id="wi-olr" value="0" min="0" step="any"></label>
+          <label data-nur="wi-bau=gelaender"><span>Kraftbeiwert c<sub>f</sub> [–] (Annahme)</span><input type="number" id="wi-ocf" value="2" min="0" step="any"></label>
+        </div>
+        </div>
         <button type="button" id="wi-beispiel">Beispiel laden</button>
-        <p class="hinweis">Für Wind in der anderen Richtung b und d tauschen. Werte sind Charakteristische Windlasten (ohne Teilsicherheitsbeiwert).</p>
+        <p class="hinweis" data-nur="wi-bau=gebaeude">Für Wind in der anderen Richtung b und d tauschen. Werte sind Charakteristische Windlasten (ohne Teilsicherheitsbeiwert).</p>
       </div>
       <div class="ergebnisse">
         <canvas id="wi-profil" style="height:260px"></canvas>
-        <p class="hinweis">Böengeschwindigkeitsdruck über der Höhe (blau); orange: für die Luvwand D angesetzte Höhenstaffelung.</p>
+        <p class="hinweis"><span data-nur="wi-bau=gebaeude">Böengeschwindigkeitsdruck über der Höhe (blau); orange: für die Luvwand D angesetzte Höhenstaffelung.</span><span data-nur="wi-bau=wand|gelaender|tafel">Böengeschwindigkeitsdruck über der Höhe (blau); orange: Höhenbereich des Hindernisses mit Bezugshöhe z<sub>e</sub>.</span></p>
         <canvas id="wi-plan" style="height:260px"></canvas>
-        <p class="hinweis">Grundriss: Wandzonen A–E als farbige Kanten, Dachzonen F–I als Flächen; Wind von links.</p>
+        <p class="hinweis"><span data-nur="wi-bau=gebaeude">Grundriss: Wandzonen A–E als farbige Kanten, Dachzonen F–I als Flächen; Wind von links.</span><span data-nur="wi-bau=wand">Ansicht der Wand mit den Zonen A–D (von beiden freien Enden).</span><span data-nur="wi-bau=gelaender|tafel">Schematische Ansicht.</span></p>
         <div id="wi-ergebnis"></div>
       </div>
     </section>
@@ -183,7 +210,7 @@
           <label><span>Nahtlänge l [mm]</span><input type="number" id="sn-l" value="300" min="0" step="any"></label>
           <label><span>Anzahl Nähte n [–]</span><input type="number" id="sn-n" value="2" min="1" step="1"></label>
           <label><span>γ<sub>M2</sub> [–]</span><input type="number" id="sn-gm2" value="1.25" step="any"></label>
-          <label class="cb" id="sn-kr-zeile" style="grid-column:1 / -1"><input type="checkbox" id="sn-kr" checked> Endkrater abziehen (l<sub>eff</sub> = l − 2a)</label>
+          <label class="cb" id="sn-kr-zeile" data-nur="sn-art=kehl" style="grid-column:1 / -1"><input type="checkbox" id="sn-kr" checked> Endkrater abziehen (l<sub>eff</sub> = l − 2a)</label>
           <label><span>F<sub>l</sub> Längskraft [kN]</span><input type="number" id="sn-Fl" value="0" step="any"></label>
           <label><span>F<sub>n</sub> ⟂ Anschlussfläche [kN]</span><input type="number" id="sn-Fn" value="100" step="any"></label>
           <label><span>F<sub>q</sub> quer zur Naht [kN]</span><input type="number" id="sn-Fq" value="0" step="any"></label>
@@ -276,8 +303,9 @@
         <p class="hinweis">Quersch. „manuell“: A und I selbst eingeben, E-Modul unten. Sonst werden A, I (um die starke Achse) und E aus Querschnitt und Material berechnet. „Ende“: anderer Querschnitt am Stabende → Stab linear gevoutet (A und I in der Tabelle gelten für den Anfang).</p>
         <h2>Bettung der Stäbe <button type="button" class="info" data-info="swFeder">i</button></h2><div id="sw-bett"></div>
         <div class="raster">
-          <label><span>E-Modul für Stäbe „manuell“ [N/mm²]</span><input type="number" id="sw-E" value="210000" step="any"></label>
-          <label><span>Wichte γ für Stäbe „manuell“ [kN/m³]</span><input type="number" id="sw-gam" value="78.5" step="any"></label>
+          <input type="hidden" id="sw-fl-man" value="0"><input type="hidden" id="sw-fl-A" value="0"><input type="hidden" id="sw-fl-Q" value="0">
+          <label data-nur="sw-fl-man=1"><span>E-Modul für Stäbe „manuell“ [N/mm²]</span><input type="number" id="sw-E" value="210000" step="any"></label>
+          <label data-nur="sw-fl-man=1;sw-eg=an"><span>Wichte γ für Stäbe „manuell“ [kN/m³]</span><input type="number" id="sw-gam" value="78.5" step="any"></label>
           <label class="cb" style="grid-column:1 / -1"><input type="checkbox" id="sw-eg"> Eigengewicht der Stäbe automatisch ansetzen (ständige Einwirkung G1) <button type="button" class="info" data-info="swEigengewicht">i</button></label>
         </div>
         <h2>Einwirkungen <button type="button" class="info" data-info="swEinwirkung">i</button></h2><div id="sw-ew"></div>
@@ -290,8 +318,8 @@
         <div class="raster">
           <label><span>γ<sub>G,sup</sub></span><input type="number" id="sw-gGs" value="1.35" step="any"></label>
           <label><span>γ<sub>G,inf</sub></span><input type="number" id="sw-gGi" value="1" step="any"></label>
-          <label><span>γ<sub>Q</sub></span><input type="number" id="sw-gQ" value="1.5" step="any"></label>
-          <label><span>γ<sub>A</sub></span><input type="number" id="sw-gA" value="1" step="any"></label>
+          <label data-nur="sw-fl-Q=1"><span>γ<sub>Q</sub></span><input type="number" id="sw-gQ" value="1.5" step="any"></label>
+          <label data-nur="sw-fl-A=1"><span>γ<sub>A</sub></span><input type="number" id="sw-gA" value="1" step="any"></label>
         </div>
         <button type="button" id="sw-tsb-reset">Norm-Vorbelegung</button>
         <p class="hinweis">Lasten positiv in Richtung +X bzw. +Z (nach unten). a = Abstand vom Stabanfang. Lokal z' liegt bei waagerechtem Stab unten.</p>
@@ -304,7 +332,7 @@
           <label><span>Darstellung</span><select id="sw-art">
             <option value="system">System und Lasten</option><option value="M" selected>Moment M</option>
             <option value="V">Querkraft V</option><option value="N">Normalkraft N</option><option value="verf">Verformung</option></select></label>
-          <label><span>Überhöhung (0 = auto)</span><input type="number" id="sw-ueh" value="0" step="any"></label>
+          <label data-nur="sw-art=verf"><span>Überhöhung (0 = auto)</span><input type="number" id="sw-ueh" value="0" step="any"></label>
         </div>
         <canvas id="sw-canvas" style="height:420px"></canvas>
         <p class="hinweis" id="sw-hinweis"></p>
@@ -315,7 +343,7 @@
             <label><span>Stelle</span><select id="sw-ue-stelle">
               <option value="maxM">max M (Feld)</option><option value="minM">min M (Stütze)</option><option value="maxV">max |V|</option>
               <option value="anfang">Stabanfang</option><option value="ende">Stabende</option><option value="x">bei x [m]</option></select></label>
-            <label><span>x [m] (nur bei „bei x“)</span><input type="number" id="sw-ue-x" value="0" step="any"></label>
+            <label data-nur="sw-ue-stelle=x"><span>x [m]</span><input type="number" id="sw-ue-x" value="0" step="any"></label>
           </div>
           <div id="sw-ue-werte" class="hinweis"></div>
           <div class="sw-knopfzeile"><button type="button" id="sw-ue-sta">→ Stahlbau</button><button type="button" id="sw-ue-mas">→ Massivbau</button></div>
@@ -343,8 +371,8 @@
           <label class="nur-pb versteckt"><span>h<sub>f</sub> [cm]</span><input type="number" id="sb-hf" value="20" step="any"></label>
           <label style="grid-column:1 / -1"><span>d<sub>1</sub>, d<sub>2</sub> <button type="button" class="info" data-info="d1d2">i</button></span>
             <select id="sb-dmodus"><option value="auto">aus Deckung und Verlegung berechnen</option><option value="manuell">manuell eingeben</option></select></label>
-          <label><span>d<sub>1</sub> Zug [cm]</span><input type="number" id="sb-d1" value="5" step="any"></label>
-          <label><span>d<sub>2</sub> Druck [cm]</span><input type="number" id="sb-d2" value="5" step="any"></label>
+          <label data-nur="sb-dmodus=manuell"><span>d<sub>1</sub> Zug [cm]</span><input type="number" id="sb-d1" value="5" step="any"></label>
+          <label data-nur="sb-dmodus=manuell"><span>d<sub>2</sub> Druck [cm]</span><input type="number" id="sb-d2" value="5" step="any"></label>
         </div>
         <p class="hinweis">b<sub>eff</sub> = Gurtbreite, h<sub>f</sub> = Gurtdicke, d<sub>1</sub>/d<sub>2</sub> = Abstand des
           Schwerpunkts der Zug-/Druckbewehrung zum jeweiligen Rand. Platte: b = 100 cm setzen, A<sub>s</sub> gilt dann je Meter.</p>
@@ -381,10 +409,10 @@
           <label><span>Ø Zugbewehrung [mm]</span><select id="sb-ds"></select></label>
           <label><span>Ø Druckbewehrung [mm]</span><select id="sb-dsd"></select></label>
           <label class="nur-balken"><span>Ø Bügel [mm]</span><select id="sb-dsw"></select></label>
-          <label class="nur-balken"><span>Stäbe je Lage (0 = max.) <button type="button" class="info" data-info="sbLage">i</button></span><input type="number" id="sb-nl" value="0" min="0" step="1"></label>
-          <label><span>Schnittigkeit der Bügel</span><select id="sb-m"><option value="2" selected>2-schnittig</option><option value="4">4-schnittig</option><option value="1">1-schnittig</option></select></label>
-          <label><span>cot θ (0 = automatisch) <button type="button" class="info" data-info="sbQuer">i</button></span><input type="number" id="sb-cot" value="0" min="0" step="0.1"></label>
-          <label><span>Bügelabstand s [mm] (0 = auto)</span><input type="number" id="sb-sw" value="0" min="0" step="5"></label>
+          <label class="nur-balken" data-nur="sb-dmodus=auto"><span>Stäbe je Lage (0 = max.) <button type="button" class="info" data-info="sbLage">i</button></span><input type="number" id="sb-nl" value="0" min="0" step="1"></label>
+          <label data-nur="sb-V=>0"><span>Schnittigkeit der Bügel</span><select id="sb-m"><option value="2" selected>2-schnittig</option><option value="4">4-schnittig</option><option value="1">1-schnittig</option></select></label>
+          <label data-nur="sb-V=>0"><span>cot θ (0 = automatisch) <button type="button" class="info" data-info="sbQuer">i</button></span><input type="number" id="sb-cot" value="0" min="0" step="0.1"></label>
+          <label data-nur="sb-V=>0"><span>Bügelabstand s [mm] (0 = auto)</span><input type="number" id="sb-sw" value="0" min="0" step="5"></label>
           <label><span>Größtkorn d<sub>g</sub> [mm]</span><select id="sb-dg"><option>8</option><option selected>16</option><option>32</option></select></label>
           <label><span>Vorhaltemaß Δc<sub>dev</sub> [mm] <button type="button" class="info" data-info="sbDeckung">i</button></span><input type="number" id="sb-dev" value="10" step="1"></label>
         </div>
@@ -418,6 +446,7 @@
   <script src="slots.js"></script>
   <script src="verlauf.js"></script>
   <script src="trenner.js"></script>
+  <script src="sichtbar.js"></script>
   <script src="info.js"></script>
   <script src="querschnitte.js"></script>
   <script src="profile.js"></script>

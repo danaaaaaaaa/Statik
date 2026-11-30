@@ -235,3 +235,6 @@ label.cb input { width: auto; }
 .unternav { display: flex; gap: .4rem; margin-bottom: .6rem; }
 .unternav a { padding: .35rem .9rem; border: 1px solid #1f4e79; border-radius: 6px; color: #1f4e79; text-decoration: none; }
 .unternav a.aktiv { background: #1f4e79; color: #fff; }
+
+/* Eingabefelder, die für die aktuelle Auswahl nicht zur Berechnung beitragen (sichtbar.js) */
+.nr { display: none !important; }

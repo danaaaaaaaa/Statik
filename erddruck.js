@@ -264,10 +264,13 @@ class Erddruck {
     const f = m.faktor, art = m.art, stuecke = [], mitMin = this._phimin() > 0, rho = art === "passiv" ? this.mobilisierung(H) : 1;
     // Mobilisierter Erdwiderstand nach Vogt (RE-ING Teil 2, Abschn. 5, 2.3): K_mob(z) = K0 + (Kp − K0)·(v/z)/(α + v/z), v(z) = s_h·(1 − z/H)
     const vogt = art === "passiv" && m.mobart === "vogt" && m.mobS > 0, sh = (m.mobS || 0) / 100, aV = m.vogtA > 0 ? m.vogtA : 0.02;
+    // Auflast p: Ersatztiefe z_eq = z + p/γ1 (Auflast als Bodenschicht gleicher Wichte gedacht), damit die Mobilisierung an der Oberfläche nicht auf 1 springt
+    const gEq = m.schichten[0] && m.schichten[0].g > 0 ? m.schichten[0].g : 18, pEq = (m.p || 0) / gEq;
     const rz = z => {
       if (!vogt) return rho;
-      if (z <= 1e-9) return 1;
-      const q = sh * Math.max(0, 1 - z / H) / z;           // v(z)/z
+      const zeq = z + pEq;
+      if (zeq <= 1e-9) return 1;
+      const q = sh * Math.max(0, 1 - z / H) / zeq;         // v(z)/z_eq
       return q / (aV + q);
     };
     let zug = false, minMass = false;
@@ -315,7 +318,7 @@ class Erddruck {
     const erg = { fehler: null, H, K, stuecke, Eh, Ev, ez: Eh > 1e-12 ? Mfuss / Eh : 0, W, ezW, hw, gw, hinweise, zusaetze: [] };
     this._zusaetze(erg);
 
-    if (vogt) hinweise.push(`Mobilisierter Erdwiderstand nach Vogt (RE-ING Teil 2, 2.3): K<sub>mob</sub>(z) = K<sub>0</sub> + (K<sub>p</sub> − K<sub>0</sub>)·(v/z)/(α + v/z), v(z) = s<sub>h</sub>·(1 − z/H) (starre Wand, Fußpunktdrehung), s<sub>h</sub> = ${fmt(m.mobS, 2)} cm (s<sub>h</sub>/h = ${fmt(sh / H, 4)}), α = ${fmt(aV, 3)}. Die Wandbewegungsart-Umlagerung entfällt. Hinweis: RE-ING setzt δ = −⅔·φ′ an, ab φ′ ≥ 30° K<sub>p</sub> mit gekrümmter Gleitfläche.`);
+    if (vogt) hinweise.push(`Mobilisierter Erdwiderstand nach Vogt (RE-ING Teil 2, 2.3): K<sub>mob</sub>(z) = K<sub>0</sub> + (K<sub>p</sub> − K<sub>0</sub>)·(v/z)/(α + v/z), v(z) = s<sub>h</sub>·(1 − z/H) (starre Wand, Fußpunktdrehung), s<sub>h</sub> = ${fmt(m.mobS, 2)} cm (s<sub>h</sub>/h = ${fmt(sh / H, 4)}), α = ${fmt(aV, 3)}. Die Wandbewegungsart-Umlagerung entfällt. Annahme (nicht in der Norm): Der Auflastanteil wird über die Ersatztiefe z<sub>eq</sub> = z + p/γ<sub>1</sub> mobilisiert. Hinweis: RE-ING setzt δ = −⅔·φ′ an, ab φ′ ≥ 30° K<sub>p</sub> mit gekrümmter Gleitfläche.`);
     if (art === "passiv" && !vogt && rho < 1) hinweise.push(`Mobilisierter Erdwiderstand: ρ = ${fmt(rho, 3)} (s = ${fmt(m.mobS, 1)} cm, s<sub>B</sub> = ${fmt(m.mobSb, 1)} % von H); e = e<sub>0</sub> + ρ·(e<sub>p</sub> − e<sub>0</sub>) (Parabelansatz, Näherung; Alternative: Ansatz nach Vogt/RE-ING).`);
     if (art === "passiv" && m.gleit === "gekruemmt") hinweise.push("Passiv mit gekrümmten Gleitflächen nach Pregl/Sokolowski (DIN 4085:2017, Gl. 41–43, Tab. 3), δ<sub>p</sub> = −δ; K<sub>p,0</sub> = tan²(45°+φ′/2) bzw. 2·tan(45°+φ′/2) für Kohäsion (Gl. 35–37 der Norm nicht geprüft).");
     if (art === "passiv" && m.gleit !== "gekruemmt") hinweise.push("Passiver Erddruck: Coulomb mit ebener Gleitfläche überschätzt K<sub>p</sub> bei δ<sub>p</sub> &gt; φ′/3 (DIN 4085: gekrümmte Gleitfläche). Für Nachweise Beiwerte prüfen oder manuell vorgeben und die zur Mobilisierung nötige Verschiebung beachten.");

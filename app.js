@@ -1268,6 +1268,7 @@ const BEREICHE = {
 class App {
   constructor() {
     Kopfleiste.init();
+    Sichtbarkeit.init();
     this.statik = new StatikSeite();
     this.stahlbau = new StahlbauSeite();
     this.massivbau = new StahlbetonSeite();
