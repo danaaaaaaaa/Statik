@@ -1263,8 +1263,6 @@ const BEREICHE = {
   massivbau: { titel: "Massivbau", sektion: "stahlbeton" },
   lasten: { titel: "Lastermittlung › Erddruck", sektion: "lasten" },
   wind: { titel: "Lastermittlung › Wind", sektion: "wind" },
-  modellierung: { titel: "Modellierung › Widerlager", sektion: "modellierung" },
-  rahmen: { titel: "Modellierung › Rahmen", sektion: "rahmen" },
 };
 
 class App {
@@ -1276,8 +1274,6 @@ class App {
     this.massivbau = new StahlbetonSeite();
     this.lasten = new ErddruckSeite();
     this.wind = new WindSeite();
-    this.modellierung = new ModellierungSeite();
-    this.rahmen = new RahmenSeite();
     this.info = new InfoPanel();
     // verschiebbare Spaltentrenner zwischen Eingabe und Ergebnissen
     document.querySelectorAll("section.seite").forEach(sec => new Spaltentrenner(sec));
@@ -1294,7 +1290,7 @@ class App {
     const b = BEREICHE[name];
     this.zeigeSeite(b.sektion, b.titel, `${b.titel} – Statik-Rechner`);
     // Zeichenflächen sind erst jetzt sichtbar und werden neu gezeichnet
-    ({ statik: this.statik, stahlbau: this.stahlbau, massivbau: this.massivbau, lasten: this.lasten, wind: this.wind, modellierung: this.modellierung, rahmen: this.rahmen })[name].zeige();
+    ({ statik: this.statik, stahlbau: this.stahlbau, massivbau: this.massivbau, lasten: this.lasten, wind: this.wind })[name].zeige();
   }
 
   zeigeSeite(sektion, titel, dokumentTitel) {

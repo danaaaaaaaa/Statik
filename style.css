@@ -239,21 +239,8 @@ label.cb input { width: auto; }
 /* Eingabefelder, die für die aktuelle Auswahl nicht zur Berechnung beitragen (sichtbar.js) */
 .nr { display: none !important; }
 
-/* Modellierung: Koordinatenauszug */
-details.auszug { margin-top: .8rem; border: 1px solid var(--rand); border-radius: 6px; padding: .4rem .7rem; }
-details.auszug summary { cursor: pointer; font-weight: 600; color: #1f4e79; }
-table.koord { margin: .5rem 0; }
-table.koord tr.pkt { cursor: pointer; }
-table.koord tr.pkt:hover, table.koord tr.gewaehlt { background: #fdecea; }
-table.koord button.kopieren { color: #1f4e79; font-size: .8rem; border: 1px solid #1f4e79; border-radius: 4px; padding: .1rem .5rem; background: #fff; }
-
-/* Modellierung: Gruppenliste */
-.gruppen-knoepfe { margin-bottom: .3rem; }
-.gruppen-knoepfe button { font-size: .8rem; padding: .1rem .5rem; }
-.gruppen-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .15rem .8rem; }
-.gruppen-liste .farbe { display: inline-block; width: .8rem; height: .8rem; border-radius: 2px; margin: 0 .35rem; vertical-align: middle; }
+/* Überschrift in den Lastbereichen (Statik) */
 h4.koord-titel { margin: .8rem 0 .2rem; }
-table.koord tr.ueb { background: #fff6e5; }
 
 /* Lasten je Einwirkungskategorie (aufklappbar) */
 details.lastgruppe { border: 1px solid var(--rand, #ccc); border-radius: 6px; padding: 4px 10px; margin: 8px 0; }
