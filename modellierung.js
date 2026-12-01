@@ -201,7 +201,8 @@ class Widerlager {
 
     if (m.kwAn === "ja") {
       if (!(m.kwT > 0 && m.kwH > 0)) return { fehler: "Kammerwand: Dicke und Höhe müssen größer als 0 sein." };
-      const xm = Number.isFinite(m.kwX) ? m.kwX : tw / 2;                    // Mittelebene; leer: in der Mittelebene der Widerlagerwand
+      // Mittelebene: bündig = Rückseite der Kammerwand in der Rückseite der Widerlagerwand (x = tw); sonst eingegeben; leer: Wandmitte
+      const xm = m.kwBue ? tw - m.kwT / 2 : Number.isFinite(m.kwX) ? m.kwX : tw / 2;
       S.push(new Schale("Kammerwand", m.kwT, [xm, 0, 0], [0, 1, 0], [0, 0, 1], R(-bw / 2, bw / 2, dF + hw, dF + hw + m.kwH)));
       if (xm - m.kwT / 2 < -1e-9 || xm + m.kwT / 2 > tw + 1e-9) hinweise.push("Die Kammerwand liegt nicht vollständig auf der Widerlagerwand.");
       if (Math.abs(xm - tw / 2) > 1e-9) hinweise.push(`Die Mittelebene der Kammerwand ist um ${fmt(xm - tw / 2, 3)} m gegen die der Widerlagerwand versetzt – am Wandkopf exzentrisch koppeln.`);
@@ -446,6 +447,7 @@ class ModellSeite {
     this.id("beispiel").addEventListener("click", () => { this.lade(this.beispiel()); this.aktualisiere(); });
     this.id("alle-punkte").addEventListener("click", () => this._kopiere(null, "punkte"));
     this.id("alle-flaechen").addEventListener("click", () => this._kopiere(null, "flaechen"));
+    this.id("alle-komplett").addEventListener("click", () => this._kopiere(null, "komplett"));
     this.id("tabellen").addEventListener("click", e => this._klick(e));
     this.id("gruppen").addEventListener("input", e => this._gruppeSchalten(e));
     this.id("gruppen").addEventListener("click", e => this._gruppenKnopf(e));
@@ -471,7 +473,7 @@ class ModellSeite {
     const m = {};
     for (const id of this.felder) {
       const e = document.getElementById(id), k = id.slice(3);
-      m[k] = e.tagName === "SELECT" ? e.value : (e.value === "" ? NaN : parseFloat(e.value));
+      m[k] = e.type === "checkbox" ? e.checked : e.tagName === "SELECT" ? e.value : (e.value === "" ? NaN : parseFloat(e.value));
     }
     return m;
   }
@@ -480,7 +482,9 @@ class ModellSeite {
     const d = this.beispiel();
     for (const id of this.felder) {
       const k = id.slice(3), v = m[k] !== undefined && m[k] !== null ? m[k] : d[k];
-      document.getElementById(id).value = Number.isFinite(v) || typeof v === "string" ? String(v) : "";
+      const el = document.getElementById(id);
+      if (el.type === "checkbox") { el.checked = v === true || v === "true"; continue; }
+      el.value = Number.isFinite(v) || typeof v === "string" ? String(v) : "";
     }
   }
 
@@ -575,12 +579,56 @@ class ModellSeite {
     document.querySelectorAll(`#${this.p}tabellen tr.pkt`).forEach(r => r.classList.toggle("gewaehlt", Number(r.dataset.nr) === this.sel));
   }
 
-  /** Text für die Zwischenablage: Punkte (Tabelle oder SOFiMSHA-SPT-Zeilen) bzw. Flächen (Nr, Gruppe, Dicke, Punkte; Tab-getrennt). */
+  /**
+   * SOFiMSHC-Eingabe: Punkte (SPT) -> Umrandungslinien (SLN) -> Strukturflächen (SAR).
+   * Jede Fläche wird über ihre Randkanten beschrieben; gemeinsam genutzte Kanten eines Bauteils sind nur einmal als SLN
+   * vorhanden, die Gegenrichtung erhält in der Umrandung (OUTL) ein negatives Vorzeichen.
+   * @param {Array} bauteile Auswahl der Bauteile (Nummern der Linien beziehen sich auf das Gesamtmodell)
+   * @returns {{spt:string[], sln:string[], sar:string[]}}
+   */
+  _sofi(bauteile) {
+    const m = this.modell(), z = v => v.toFixed(4);
+    const linien = new Map();                       // Bauteil -> {schluessel "a-b": Nr}, Reihenfolge der Anlage
+    let fort = 0;
+    const nummer = (b, k) => (m.nummer === "fort" ? ++fort : Math.floor(b.punkte[0].nr / 100) * 100 + k);
+    for (const b of this.erg.bauteile) {
+      const tab = new Map(); let k = 0;
+      for (const f of b.flaechen) f.pn.forEach((a, i) => {
+        const e = f.pn[(i + 1) % f.pn.length];
+        if (!tab.has(`${a}-${e}`) && !tab.has(`${e}-${a}`)) tab.set(`${a}-${e}`, nummer(b, ++k));
+      });
+      linien.set(b, tab);
+    }
+    const spt = [], sln = [], sar = [];
+    for (const b of bauteile) {
+      const tab = linien.get(b);
+      b.punkte.forEach(p => spt.push(`SPT ${p.nr} ${z(p.x)} ${z(p.y)} ${z(p.z)}`));
+      sln.push(`$ ${b.name}`);
+      for (const [key, nr] of tab) { const [a, e] = key.split("-"); sln.push(`SLN ${nr} ${a} ${e}`); }
+      sar.push(`$ ${b.name} (t = ${(+b.t.toFixed(3))} m)`);
+      for (const f of b.flaechen) {
+        const rand = f.pn.map((a, i) => {
+          const e = f.pn[(i + 1) % f.pn.length];
+          return tab.has(`${a}-${e}`) ? tab.get(`${a}-${e}`) : -tab.get(`${e}-${a}`);
+        });
+        sar.push(`SAR ${f.nr} GRP ${f.grp} T ${z(f.t)}`, `    OUTL ${rand.join(" ")}`);
+      }
+    }
+    return { spt, sln, sar };
+  }
+
+  /** Text für die Zwischenablage: Punkte bzw. Flächen als Tabelle oder SOFiMSHC (Punkte: SPT; Flächen: SLN + SAR; komplett: Eingabeblock). */
   _text(bauteile, art) {
     const m = this.modell();
     const z = (v, k) => { const s = v.toFixed(k); return m.fmt === "tab" && m.dez === "komma" ? s.replace(".", ",") : s; };
+    if (m.fmt === "spt") {
+      const s = this._sofi(bauteile);
+      if (art === "punkte") return s.spt.join("\n");
+      if (art === "flaechen") return [...s.sln, ...s.sar].join("\n");
+      return ["+PROG SOFIMSHC urs:1", "HEAD Modellierung", "SYST 3D", "", ...s.spt, "", ...s.sln, "", ...s.sar, "", "END"].join("\n");
+    }
     if (art === "flaechen") return bauteile.flatMap(b => b.flaechen.map(f => [f.nr, f.grp, z(f.t, 3), ...f.pn].join("\t"))).join("\n");
-    return bauteile.flatMap(b => b.punkte.map(p => m.fmt === "spt" ? `SPT ${p.nr} ${z(p.x, 4)} ${z(p.y, 4)} ${z(p.z, 4)}` : [p.nr, z(p.x, 4), z(p.y, 4), z(p.z, 4)].join("\t"))).join("\n");
+    return bauteile.flatMap(b => b.punkte.map(p => [p.nr, z(p.x, 4), z(p.y, 4), z(p.z, 4)].join("\t"))).join("\n");
   }
 
   async _kopiere(i, art) {
@@ -600,7 +648,7 @@ class ModellSeite {
 
 /** Reiter „Widerlager“ */
 class ModellierungSeite extends ModellSeite {
-  static FELDER = ["mo-bpB", "mo-bpD", "mo-bpLv", "mo-bpLh", "mo-wwT", "mo-wwH", "mo-wwB", "mo-kwAn", "mo-kwT", "mo-kwH", "mo-kwX",
+  static FELDER = ["mo-bpB", "mo-bpD", "mo-bpLv", "mo-bpLh", "mo-wwT", "mo-wwH", "mo-wwB", "mo-kwAn", "mo-kwT", "mo-kwH", "mo-kwBue", "mo-kwX",
     "mo-fwAn", "mo-fwL", "mo-fwT", "mo-fwH1", "mo-fwH2", "mo-fwW", "mo-fwX", "mo-gamma", "mo-zref", "mo-xrichtung", "mo-nummer", "mo-fmt", "mo-dez"];
 
   constructor() {
@@ -610,7 +658,7 @@ class ModellierungSeite extends ModellSeite {
 
   /** Parameter (Schlüssel ohne Präfix) */
   static BEISPIEL() {
-    return { bpB: 12, bpD: 1.5, bpLv: 1.5, bpLh: 4.5, wwT: 2, wwH: 6, wwB: 10.5, kwAn: "ja", kwT: 0.6, kwH: 2, kwX: NaN,
+    return { bpB: 12, bpD: 1.5, bpLv: 1.5, bpLh: 4.5, wwT: 2, wwH: 6, wwB: 10.5, kwAn: "ja", kwT: 0.6, kwH: 2, kwBue: false, kwX: NaN,
       fwAn: "beide", fwL: 4.5, fwT: 0.8, fwH1: 8, fwH2: 3, fwW: 0, fwX: NaN, gamma: 25, zref: "uk", xrichtung: "hinten", nummer: "element", fmt: "tab", dez: "komma" };
   }
 }

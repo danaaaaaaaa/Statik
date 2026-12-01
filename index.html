@@ -205,7 +205,8 @@
           <label><span>Kammerwand</span><select id="mo-kwAn"><option value="ja">vorhanden</option><option value="nein">nicht vorhanden</option></select></label>
           <label data-nur="mo-kwAn=ja"><span>Dicke [m]</span><input type="number" id="mo-kwT" value="0.6" min="0" step="any"></label>
           <label data-nur="mo-kwAn=ja"><span>Höhe über OK Widerlagerwand [m]</span><input type="number" id="mo-kwH" value="2" min="0" step="any"></label>
-          <label data-nur="mo-kwAn=ja"><span>Mittelebene bei x [m]</span><input type="number" id="mo-kwX" placeholder="Mitte Widerlagerwand" step="any"></label>
+          <label class="cb" data-nur="mo-kwAn=ja" style="grid-column:1 / -1"><input type="checkbox" id="mo-kwBue"> Rückseite der Kammerwand bündig mit Rückseite der Widerlagerwand</label>
+          <label data-nur="mo-kwAn=ja;mo-kwBue=aus"><span>Mittelebene bei x [m]</span><input type="number" id="mo-kwX" placeholder="Mitte Widerlagerwand" step="any"></label>
         </div>
         <h3>Flügelwände</h3>
         <div class="raster">
@@ -240,12 +241,12 @@
         <details class="auszug">
           <summary>Koordinatenauszug zum Kopieren (z. B. Sofistik)</summary>
           <div class="raster">
-            <label><span>Format</span><select id="mo-fmt"><option value="tab">Tabelle (Tab-getrennt)</option><option value="spt">SOFiMSHA „SPT“-Zeilen (Punkte)</option></select></label>
+            <label><span>Format</span><select id="mo-fmt"><option value="tab">Tabelle (Tab-getrennt)</option><option value="spt">SOFiMSHC (SPT, SLN, SAR)</option></select></label>
             <label data-nur="mo-fmt=tab"><span>Dezimalzeichen</span><select id="mo-dez"><option value="komma">Komma</option><option value="punkt">Punkt</option></select></label>
             <label><span>Nummerierung</span><select id="mo-nummer"><option value="element">je Bauteil (101, 201 …)</option><option value="fort">fortlaufend ab 1</option></select></label>
           </div>
-          <p><button type="button" id="mo-alle-punkte">Alle Punkte kopieren</button> <button type="button" id="mo-alle-flaechen">Alle Flächen kopieren</button> <span id="mo-kopiert" class="hinweis"></span></p>
-          <p class="hinweis">Je Bauteil die Eckpunkte der Mittelflächen und die Flächen mit Gruppennummer (frei = Bauteil, Überlappung = Bauteil + 1), Dicke siehe Kennwerte. Flächenliste: Nr, Gruppe, Dicke, Punkte. Zeile anklicken markiert den Punkt in den Zeichnungen.</p>
+          <p><button type="button" id="mo-alle-punkte">Alle Punkte kopieren</button> <button type="button" id="mo-alle-flaechen">Alle Flächen kopieren</button> <button type="button" id="mo-alle-komplett" data-nur="mo-fmt=spt">Kompletter SOFiMSHC-Block</button> <span id="mo-kopiert" class="hinweis"></span></p>
+          <p class="hinweis">Je Bauteil die Eckpunkte der Mittelflächen und die Flächen mit Gruppennummer (frei = Bauteil, Überlappung = Bauteil + 1), Dicke siehe Kennwerte. Tabellenformat: Flächenliste mit Nr, Gruppe, Dicke, Punkten. SOFiMSHC: Punkte = SPT; „Flächen“ = SLN (Umrandungslinien aus den Punkten) + SAR (Strukturflächen mit Gruppe, Dicke und Umrandung OUTL, negatives Vorzeichen = Linie gegen ihre Richtung); „Kompletter Block“ = Programmkopf + SPT + SLN + SAR. Materialnummer (MNO) ist in Sofistik zu ergänzen. Zeile anklicken markiert den Punkt in den Zeichnungen.</p>
           <div id="mo-tabellen"></div>
         </details>
       </div>
@@ -302,12 +303,12 @@
         <details class="auszug">
           <summary>Koordinatenauszug zum Kopieren (z. B. Sofistik)</summary>
           <div class="raster">
-            <label><span>Format</span><select id="ra-fmt"><option value="tab">Tabelle (Tab-getrennt)</option><option value="spt">SOFiMSHA „SPT“-Zeilen (Punkte)</option></select></label>
+            <label><span>Format</span><select id="ra-fmt"><option value="tab">Tabelle (Tab-getrennt)</option><option value="spt">SOFiMSHC (SPT, SLN, SAR)</option></select></label>
             <label data-nur="ra-fmt=tab"><span>Dezimalzeichen</span><select id="ra-dez"><option value="komma">Komma</option><option value="punkt">Punkt</option></select></label>
             <label><span>Nummerierung</span><select id="ra-nummer"><option value="element">je Bauteil (101, 201 …)</option><option value="fort">fortlaufend ab 1</option></select></label>
           </div>
-          <p><button type="button" id="ra-alle-punkte">Alle Punkte kopieren</button> <button type="button" id="ra-alle-flaechen">Alle Flächen kopieren</button> <span id="ra-kopiert" class="hinweis"></span></p>
-          <p class="hinweis">Je Bauteil die Eckpunkte der Mittelflächen und die Flächen mit Gruppennummer (frei = Bauteil, Überlappung = Bauteil + 1), Dicke siehe Kennwerte. Flächenliste: Nr, Gruppe, Dicke, Punkte. Zeile anklicken markiert den Punkt in den Zeichnungen.</p>
+          <p><button type="button" id="ra-alle-punkte">Alle Punkte kopieren</button> <button type="button" id="ra-alle-flaechen">Alle Flächen kopieren</button> <button type="button" id="ra-alle-komplett" data-nur="ra-fmt=spt">Kompletter SOFiMSHC-Block</button> <span id="ra-kopiert" class="hinweis"></span></p>
+          <p class="hinweis">Je Bauteil die Eckpunkte der Mittelflächen und die Flächen mit Gruppennummer (frei = Bauteil, Überlappung = Bauteil + 1), Dicke siehe Kennwerte. Tabellenformat: Flächenliste mit Nr, Gruppe, Dicke, Punkten. SOFiMSHC: Punkte = SPT; „Flächen“ = SLN (Umrandungslinien aus den Punkten) + SAR (Strukturflächen mit Gruppe, Dicke und Umrandung OUTL, negatives Vorzeichen = Linie gegen ihre Richtung); „Kompletter Block“ = Programmkopf + SPT + SLN + SAR. Materialnummer (MNO) ist in Sofistik zu ergänzen. Zeile anklicken markiert den Punkt in den Zeichnungen.</p>
           <div id="ra-tabellen"></div>
         </details>
       </div>
