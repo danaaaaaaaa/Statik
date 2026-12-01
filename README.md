@@ -151,3 +151,17 @@ St.-Venant-Torsion: Eingabe T [kNm] je Reiter, Kennwerte I_t/W_t (I, U, T, Hohlp
 - Wind: Art „Gebäude / freistehende Wand (Zonen A–D, Rückkehr, φ) / Geländer-Gitter (c_f vorgegeben) / Anzeigetafel (c_f = 1,8, Ausmitte 0,25b)“ nach EN 1991-1-4, 7.4 (Werte gegen Norm prüfen).
 - Neu `sichtbar.js` (Klasse Sichtbarkeit): Felder mit `data-nur="id=wert|wert;id2=!wert||…"` werden ausgeblendet, wenn sie für die Auswahl nicht zur Berechnung beitragen (Erddruck, Wind, Schweißnaht, Massivbau, Statik).
 - Vogt: Auflast über Ersatztiefe z_eq = z + p/γ₁ mobilisiert (Annahme); Legende zeigt wirksames δ.
+
+## Version 22: Bereich Modellierung
+- Neu `modellierung.js`: Bereich „Modellierung › Widerlager“ – parametrisches Betonwiderlager (Bodenplatte, Widerlagerwand, Kammerwand, Flügelwände) mit Grundriss, Ansicht, Volumen/Gewicht; der Koordinatenauszug (Tab-Tabelle bzw. SOFiMSHA-SPT) zum Kopieren ist ein eingeklappter Zusatz.
+
+## Version 23: Modellierung › Rahmen
+- Vollrahmen (Sohlplatte) und Halbrahmen (Wände auf Fundamenten) mit Vouten; gemeinsame Seitenlogik `ModellSeite` für Widerlager und Rahmen in `modellierung.js`.
+
+## Version 24: Schalenmodell in der Modellierung
+- `modellierung.js`: Bauteile als Mittelflächen mit Dicke (wie FE-Schalen); Gruppen je Bauteil, getrennt in freie Bereiche (Gr. 10/20/…) und Überlappungsbereiche (+1, Spalte „mit“); Vouten entfallen.
+
+## Version 25: Statik – Einwirkungen, Lastgruppen, Bettungsspannungen
+- Ergebnisse je Einwirkung: neue Kombinationsarten „Je Einwirkung einzeln“ (unfaktoriert / mit γ) in `KOMBI_TYPEN`; jede Einwirkung ist über „Kombination“ wählbar (SG-Verläufe, Auflager, Verformung).
+- Lasten im Eingabefenster nach Kategorie G / Q / A in aufklappbaren Bereichen (`ZeilenEditor` mit `ziele`).
+- Bettung: neue Spalte Breite b; Ergebnistabelle „Bettungsspannungen“ (q und σ = q/b, min/max, auch für die Umhüllende).

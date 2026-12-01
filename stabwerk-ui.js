@@ -19,15 +19,26 @@ class ZeilenEditor {
    */
   constructor(box, spalten, neu, bei, addText, optionen = {}) {
     this.box = box; this.spalten = spalten; this.neu = neu; this.bei = bei; this.addText = addText; this.zeilen = [];
-    this.optionen = optionen;          // {feld(zeile, schluessel): nach Änderung eines Feldes, vorLoeschen(n): vor dem Löschen, minZeilen: Mindestanzahl}
+    // {feld(zeile, schluessel): nach Änderung eines Feldes, vorLoeschen(n): vor dem Löschen, minZeilen: Mindestanzahl,
+    //  ziele: [{box, art}] + art(zeile) + neuIn(art, zeile): Anzeige auf mehrere Bereiche (je Einwirkungskategorie) verteilt}
+    this.optionen = optionen;
   }
 
   setze(zeilen) { this.zeilen = zeilen; this.baue(); }
 
   baue() {
+    if (this.optionen.ziele) { for (const z of this.optionen.ziele) this._baueZiel(z.box, z.art); return; }
+    this._baueZiel(this.box, null);
+  }
+
+  /** Tabelle in einen Container bauen; mit `art` nur Zeilen dieser Kategorie (Nummerierung bleibt global). */
+  _baueZiel(box, art) {
     const t = document.createElement("table"); t.className = "sw-tab";
     t.innerHTML = "<tr><th>Nr</th>" + this.spalten.map(s => `<th>${s.l}</th>`).join("") + "<th></th></tr>";
+    let anzahl = 0;
     this.zeilen.forEach((z, n) => {
+      if (art && this.optionen.art(z) !== art) return;
+      anzahl++;
       const tr = t.insertRow();
       tr.insertCell().textContent = n + 1;
       for (const sp of this.spalten) {
@@ -55,6 +66,7 @@ class ZeilenEditor {
         e.addEventListener("input", () => {
           z[sp.k] = sp.opt || sp.text ? e.value : parseFloat(e.value);
           if (this.optionen.feld) this.optionen.feld(z, sp.k);
+          if (art && sp.k === "ew") this.baue();          // Zeile wandert ggf. in einen anderen Kategorie-Bereich
           this.bei();
         });
         c.appendChild(e);
@@ -70,8 +82,15 @@ class ZeilenEditor {
     });
     const add = document.createElement("button");
     add.type = "button"; add.className = "sw-add"; add.textContent = "+ " + this.addText;
-    add.addEventListener("click", () => { this.zeilen.push(this.neu(this.zeilen)); this.baue(); this.bei(); });
-    this.box.replaceChildren(t, add);
+    add.addEventListener("click", () => {
+      const z = this.neu(this.zeilen);
+      if (art) this.optionen.neuIn(art, z);           // Einwirkung der Kategorie vorbelegen
+      this.zeilen.push(z); this.baue(); this.bei();
+    });
+    if (art && !this.optionen.neuIn(art, {})) add.disabled = true;     // keine Einwirkung dieser Kategorie vorhanden
+    if (art && !anzahl) t.style.display = "none";
+    box.replaceChildren(t, add);
+    if (art && this.optionen.zaehler) this.optionen.zaehler(art);
   }
 }
 
@@ -180,7 +199,7 @@ class StabwerkZeichnung {
     const sets = erg.min ? [erg, erg.min] : [erg];
     sets.forEach(E => E.staebe.forEach(s => s.verlauf.forEach(p => { mx = Math.max(mx, Math.abs(p[art])); })));
     if (mx < 1e-9) return [];
-    this.kd = 0.15 * ausd / mx;                                 // Länge in m je Einheit der Schnittgröße
+    this.kd = 0.15 * ausd / mx * (ueh > 0 ? ueh : 1);          // Länge in m je Einheit der Schnittgröße; ueh = Faktor auf den automatischen Maßstab
     for (const E of sets) for (const s of E.staebe) {
       const e = s.el, a = this._knoten[e.i];
       s.verlauf.forEach(p => pts.push([a.x + e.c * p.x - e.s * p[art] * this.kd, a.z + e.s * p.x + e.c * p[art] * this.kd]));
@@ -536,6 +555,13 @@ class StatikSeite {
     this.zeichnung = new StabwerkZeichnung(document.getElementById("sw-canvas"));
     const bei = () => this.aktualisiere();
     const ew = () => ({ k: "ew", l: "Einw.", kurz: true, opt: () => this._ewOptionen() });
+    // Lasten werden je Einwirkungskategorie (G/Q/A) in aufklappbaren Bereichen angezeigt (Daten bleiben je ein Array)
+    const kat = id => ({
+      ziele: ["G", "Q", "A"].map(a => ({ box: document.getElementById(`${id}-${a}`), art: a })),
+      art: l => this._ewArt(l.ew),
+      neuIn: (a, l) => { const i = this.edEW.zeilen.findIndex(g => g.art === a); if (i < 0) return false; l.ew = String(i + 1); return true; },
+      zaehler: () => this._lastZaehler(),
+    });
     this.edKnoten = new ZeilenEditor(document.getElementById("sw-knoten"),
       [{ k: "x", l: "X [m]" }, { k: "z", l: "Z [m]" }, { k: "hx", l: "hält X", haken: true },
        { k: "hz", l: "hält Z", haken: true }, { k: "hphi", l: "hält φ", haken: true }],
@@ -551,7 +577,8 @@ class StatikSeite {
     this.edEW = new ZeilenEditor(document.getElementById("sw-ew"),
       [{ k: "name", l: "Name", text: true }, { k: "art", l: "Art", opt: EW_ARTEN },
        { k: "kat", l: "Kat.", opt: () => Object.fromEntries(Object.entries(EW_KATEGORIEN).map(([k, v]) => [k, v.text])) },
-       { k: "psi0", l: "ψ₀" }, { k: "psi1", l: "ψ₁" }, { k: "psi2", l: "ψ₂" }],
+       { k: "psi0", l: "ψ₀" }, { k: "psi1", l: "ψ₁" }, { k: "psi2", l: "ψ₂" },
+       { k: "gs", l: "γ ungünstig", platz: "= global" }, { k: "gi", l: "γ günstig (G)", platz: "= global" }],
       () => StatikSeite.neueEinwirkung(), bei, "Einwirkung",
       { minZeilen: 1, feld: (z, k) => this._ewFeld(z, k), vorLoeschen: n => this._ewLoeschen(n) });
     this.edFed = new ZeilenEditor(document.getElementById("sw-fed"),
@@ -559,18 +586,19 @@ class StatikSeite {
       () => ({ k: 1, cx: 0, cz: 10000 }), bei, "Feder");
     this.edBett = new ZeilenEditor(document.getElementById("sw-bett"),
       [{ k: "s", l: "Stab" }, { k: "kx", l: "k<sub>x</sub> [kN/m²]" }, { k: "kz", l: "k<sub>z</sub> [kN/m²]" },
+       { k: "b", l: "Breite b [m]", platz: "1" },
        { k: "bezug", l: "Bezug", kurz: true, opt: { lokal: "lokal (x′, z′)", global: "global (X, Z)" } }],
-      () => ({ s: 1, kx: 0, kz: 20000, bezug: "lokal" }), bei, "Bettung");
+      () => ({ s: 1, kx: 0, kz: 20000, b: NaN, bezug: "lokal" }), bei, "Bettung");
     this.edKL = new ZeilenEditor(document.getElementById("sw-kl"),
       [{ k: "k", l: "Knoten" }, { k: "Fx", l: "Fx [kN]" }, { k: "Fz", l: "Fz [kN]" }, { k: "M", l: "M [kNm]" }, ew()],
-      () => ({ k: 1, Fx: 0, Fz: 0, M: 0, ew: "1" }), bei, "Knotenlast");
+      () => ({ k: 1, Fx: 0, Fz: 0, M: 0, ew: "1" }), bei, "Knotenlast", kat("sw-kl"));
     this.edStr = new ZeilenEditor(document.getElementById("sw-str"),
       [{ k: "s", l: "Stab" }, { k: "q", l: "q [kN/m]" }, { k: "a", l: "von [m]" }, { k: "b", l: "bis [m]", platz: "Ende" },
        { k: "q2", l: "q Ende [kN/m]", platz: "= q" }, { k: "richtung", l: "Richtung", opt: RICHTUNGEN }, ew()],
-      () => ({ s: 1, q: 10, a: 0, b: NaN, q2: NaN, richtung: "Z", ew: "1" }), bei, "Streckenlast");
+      () => ({ s: 1, q: 10, a: 0, b: NaN, q2: NaN, richtung: "Z", ew: "1" }), bei, "Streckenlast", kat("sw-str"));
     this.edEin = new ZeilenEditor(document.getElementById("sw-ein"),
       [{ k: "s", l: "Stab" }, { k: "F", l: "F [kN]" }, { k: "a", l: "a [m]" }, { k: "richtung", l: "Richtung", opt: RICHTUNGEN }, ew()],
-      () => ({ s: 1, F: 10, a: 1, richtung: "Z", ew: "1" }), bei, "Einzellast");
+      () => ({ s: 1, F: 10, a: 1, richtung: "Z", ew: "1" }), bei, "Einzellast", kat("sw-ein"));
 
     // Teilsicherheitsbeiwerte
     const sel = document.getElementById("sw-nach");
@@ -580,8 +608,9 @@ class StatikSeite {
     const typ = document.getElementById("sw-komb-typ");
     Object.entries(KOMBI_TYPEN).forEach(([k, v]) => typ.add(new Option(v, k)));
     typ.value = "gzt";
-    typ.addEventListener("input", () => { document.getElementById("sw-komb-nr").value = "env"; this.aktualisiere(); });
-    ["sw-E", "sw-gam", "sw-eg", "sw-art", "sw-ueh", "sw-komb-nr", "sw-gGs", "sw-gGi", "sw-gQ", "sw-gA"].forEach(id => document.getElementById(id).addEventListener("input", bei));
+    // Einzeleinwirkungen: Umhüllende ist hier sinnlos -> erste Einwirkung vorwählen
+    typ.addEventListener("input", () => { document.getElementById("sw-komb-nr").value = typ.value.startsWith("einzel") ? "0" : "env"; this.aktualisiere(); });
+    ["sw-E", "sw-gam", "sw-eg", "sw-art", "sw-lastfall", "sw-ueh", "sw-komb-nr", "sw-gGs", "sw-gGi", "sw-gQ", "sw-gA"].forEach(id => document.getElementById(id).addEventListener("input", bei));
     document.getElementById("sw-beispiel").addEventListener("click", () => { this.lade(StatikSeite.BEISPIEL()); this.aktualisiere(); });
     document.getElementById("sw-leer").addEventListener("click", () => { this.lade({ E: 210000, knoten: [], staebe: [], querschnitte: [QuerschnittsListe.neu()], knotenlasten: [], strecken: [], einzel: [], gruppen: [StatikSeite.neueEinwirkung("G")] }); this.aktualisiere(); });
     window.addEventListener("resize", () => { if (document.getElementById("tab-statik").classList.contains("aktiv")) this.aktualisiere(); });
@@ -709,6 +738,18 @@ class StatikSeite {
     return this.edEW.zeilen.map(g => { z[g.art] = (z[g.art] || 0) + 1; return g.art + z[g.art]; });
   }
 
+  /** Kategorie (G/Q/A) der Einwirkung mit Nummer ew (1-basiert); unbekannt -> "G". */
+  _ewArt(ew) { const g = this.edEW.zeilen[Number(ew) - 1]; return g ? g.art : "G"; }
+
+  /** Anzahl der Lasten je Kategorie in die Bereichsüberschriften schreiben. */
+  _lastZaehler() {
+    const n = { G: 0, Q: 0, A: 0 };
+    for (const e of [this.edKL, this.edStr, this.edEin]) e.zeilen.forEach(l => { n[this._ewArt(l.ew)]++; });
+    for (const a of ["G", "Q", "A"]) {
+      const el = document.getElementById(`sw-lg-${a}-n`); if (el) el.textContent = `(${n[a]} ${n[a] === 1 ? "Last" : "Lasten"})`;
+    }
+  }
+
   _ewOptionen() {
     const ids = this._ids();
     return Object.fromEntries(this.edEW.zeilen.map((g, i) => [String(i + 1), `${i + 1}: ${ids[i]}`]));
@@ -779,7 +820,7 @@ class StatikSeite {
     const m = this.modell(), box = document.getElementById("sw-ergebnis"), art = document.getElementById("sw-art").value;
     // Hilfsmarken für die Sichtbarkeit von Eingabefeldern (E, γ, γ_Q, γ_A nur bei Bedarf)
     const marke = (id, an) => { document.getElementById(id).value = an ? "1" : "0"; };
-    marke("sw-fl-man", m.staebe.some(t => !(Number(t.q) > 0))); marke("sw-fl-A", m.gruppen.some(g => g.art === "A")); marke("sw-fl-Q", m.gruppen.some(g => g.art === "Q"));
+    marke("sw-fl-man", m.staebe.some(t => !(Number(t.q) > 0))); marke("sw-fl-A", m.gruppen.some(g => g.art === "A" && !Number.isFinite(g.gs))); marke("sw-fl-Q", m.gruppen.some(g => g.art === "Q" && !Number.isFinite(g.gs)));
     Sichtbarkeit.anwenden();
     this.speicher.slots[this.speicher.aktiv] = JSON.parse(JSON.stringify(m)); this._speichern();
     this._unbestimmtheit(m);
@@ -819,7 +860,15 @@ class StatikSeite {
     } catch (e) { fehler = e.message; }
     this._erg = fehler ? null : erg;
     this._ueStaebe(m);
-    document.getElementById("sw-hinweis").textContent = info + this.zeichnung.zeichne(fehler0 ? m : { ...m, strecken: mr.strecken }, erg, art, zahl("sw-ueh"));
+    document.getElementById("sw-ueh-text").textContent = art === "verf" ? "Überhöhung (0 = auto)" : "Skalierung der Verläufe (Faktor, 0 oder 1 = auto)";
+    // Lastanzeige je Einwirkung (Lastfall): Auswahl aus den Einwirkungen, nur die Darstellung wird gefiltert
+    const lf = document.getElementById("sw-lastfall"), lfAlt = lf.value;
+    lf.replaceChildren(new Option("alle Einwirkungen", "0"), ...Object.entries(this._ewOptionen()).map(([k, t]) => new Option(t, k)));
+    lf.value = [...lf.options].some(o => o.value === lfAlt) ? lfAlt : "0";
+    const nurEw = Number(lf.value), filt = a => nurEw ? a.filter(l => Number(l.ew) === nurEw) : a;
+    const mz = fehler0 ? m : { ...m, strecken: mr.strecken };
+    const mAnz = { ...mz, knotenlasten: filt(mz.knotenlasten), strecken: filt(mz.strecken), einzel: filt(mz.einzel) };
+    document.getElementById("sw-hinweis").textContent = info + this.zeichnung.zeichne(mAnz, erg, art, zahl("sw-ueh"));
     document.getElementById("sw-komb-info").innerHTML = this._ewInfo(m, ids, typ);
     box.innerHTML = fehler ? `<span class="fehler">${fehler}</span>` : (env && erg === env.max ? this._tabellenEnv(env, typ) : this._tabellen(erg, typ));
     if (!fehler && kombis.length) box.innerHTML += this._kombiListe(kombis);
@@ -899,7 +948,7 @@ class StatikSeite {
   }
 
   _titel(typ) {
-    return typ === "gzt" || typ === "gztA" ? "Bemessungswerte (GZT)" : typ === "roh" ? "Werte (unfaktoriert)" : "Gebrauchstauglichkeit (GZG)";
+    return typ === "gzt" || typ === "gztA" || typ === "einzelGzt" ? "Bemessungswerte (GZT)" : typ === "roh" || typ === "einzel" ? "Werte (unfaktoriert)" : "Gebrauchstauglichkeit (GZG)";
   }
 
   /** Tabellen für eine einzelne Kombination */
@@ -918,17 +967,32 @@ class StatikSeite {
       h += `<tr><td>${s.nr}</td><td>${fmt(s.L, 2)}</td><td>${fmt(e.N.min, 1)} / ${fmt(e.N.max, 1)}</td><td>${fmt(e.V.min, 1)} / ${fmt(e.V.max, 1)}</td><td>${fmt(e.M.min, 1)} / ${fmt(e.M.max, 1)}</td><td>${fmt(s.fmax * 1000, 2)}</td></tr>`;
     }
     h += "</table><p class=\"hinweis\">f<sub>max</sub> = größte Durchbiegung gegenüber der Sehne des verformten Stabs.</p>";
-    // Bettungskräfte (Federkraft je Länge = k · Verschiebung)
-    for (const b of this._bettung || []) {
-      const s = erg.staebe[b.s - 1]; if (!s) continue;
-      const lok = b.bezug !== "global";
-      let mz = { v: 0, x: 0 }, mx = { v: 0, x: 0 };
-      for (const p of s.verf) {
-        const qz = b.kz * (lok ? p.w : p.dW), qx = b.kx * (lok ? p.u : p.dU);
-        if (Math.abs(qz) > Math.abs(mz.v)) mz = { v: qz, x: p.x };
-        if (Math.abs(qx) > Math.abs(mx.v)) mx = { v: qx, x: p.x };
+    h += this._bettungsTabelle(erg);
+    return h;
+  }
+
+  /** Bettungskräfte und Bettungsspannungen (HTML, leer ohne Bettung); erg.min = Minimum-Ergebnis der Umhüllenden. */
+  _bettungsTabelle(erg, env = null) {
+    let h = "";
+    const bett = (this._bettung || []).filter(b => b.kx > 0 || b.kz > 0);
+    if (bett.length) {
+      h += "<h3>Bettungsspannungen</h3><table><tr><th>Stab</th><th>Richtung</th><th>Breite b [m]</th><th>q min / max [kN/m]</th><th>σ min / max [kN/m²]</th><th>x (min / max) [m]</th></tr>";
+      for (const b of bett) {
+        const s = erg.staebe[b.s - 1]; if (!s) continue;
+        const lok = b.bezug !== "global", br = Number.isFinite(b.b) && b.b > 0 ? b.b : 1;
+        const punkte = env ? [env.verfMin[b.s - 1], env.verfMax[b.s - 1]] : [s.verf];   // Umhüllende: punktweise Minimum und Maximum
+        for (const [k, name, feld] of [[b.kz, lok ? "z′" : "Z", lok ? "w" : "dW"], [b.kx, lok ? "x′" : "X", lok ? "u" : "dU"]]) {
+          if (!(k > 0)) continue;
+          let mn = { v: Infinity, x: 0 }, mx = { v: -Infinity, x: 0 };
+          for (const pl of punkte) for (const p of pl) {
+            const q = k * p[feld];
+            if (q < mn.v) mn = { v: q, x: p.x };
+            if (q > mx.v) mx = { v: q, x: p.x };
+          }
+          h += `<tr><td>${b.s}</td><td>${name}</td><td>${fmt(br, 2)}</td><td>${fmt(mn.v, 2)} / ${fmt(mx.v, 2)}</td><td>${fmt(mn.v / br, 2)} / ${fmt(mx.v / br, 2)}</td><td>${fmt(mn.x, 2)} / ${fmt(mx.x, 2)}</td></tr>`;
+        }
       }
-      h += `<p class="hinweis">Bettung Stab ${b.s}: größte Bettungskraft ${lok ? "q<sub>z′</sub>" : "q<sub>Z</sub>"} = ${fmt(mz.v, 2)} kN/m bei x = ${fmt(mz.x, 2)} m${b.kx > 0 ? `; ${lok ? "q<sub>x′</sub>" : "q<sub>X</sub>"} = ${fmt(mx.v, 2)} kN/m` : ""} (positiv = Feder wirkt entgegen der Verschiebung).</p>`;
+      h += "</table><p class=\"hinweis\">Vorzeichen: positiv = Feder wirkt entgegen der Verschiebung. Breite b leer = 1 m (dann σ = q). Wird k als Bettungsmodul k<sub>s</sub> · b eingegeben, ist σ = k<sub>s</sub> · Verschiebung.</p>";
     }
     return h;
   }
@@ -940,11 +1004,12 @@ class StatikSeite {
     for (const r of env.reakt) h += `<tr><td>${r.k}</td><td>${mm(r.Rx, 2)}</td><td>${mm(r.Rz, 2)}</td><td>${mm(r.M, 2)}</td></tr>`;
     h += "</table><h3>Knotenverformungen (Umhüllende)</h3><table><tr><th>Knoten</th><th>u min / max [mm]</th><th>w min / max [mm]</th><th>φ min / max [mrad]</th></tr>";
     for (const v of env.versch) h += `<tr><td>${v.k}</td><td>${mm(v.u, 2, 1000)}</td><td>${mm(v.w, 2, 1000)}</td><td>${mm(v.phi, 3, 1000)}</td></tr>`;
-    h += `</table><h3>${typ === "gzt" || typ === "gztA" ? "Bemessungsschnittgrößen" : "Schnittgrößen"} je Stab (Umhüllende)</h3>`;
+    h += `</table><h3>${typ === "gzt" || typ === "gztA" || typ === "einzelGzt" ? "Bemessungsschnittgrößen" : "Schnittgrößen"} je Stab (Umhüllende)</h3>`;
     h += "<table><tr><th>Stab</th><th>N min / max [kN]</th><th>V min / max [kN]</th><th>M min / max [kNm]</th><th>f<sub>max</sub> [mm]</th></tr>";
     for (const s of env.ext) {
       h += `<tr><td>${s.nr}</td><td>${mm(s.N, 1)}</td><td>${mm(s.V, 1)}</td><td>${mm(s.M, 1)}</td><td>${fmt(s.f.w * 1000, 2)} (K${s.f.k + 1})</td></tr>`;
     }
-    return h + "</table><p class=\"hinweis\">K = maßgebende Kombination (Liste unten). Werte sind nicht gleichzeitig wirkende Extremwerte; zusammengehörige Schnittgrößen erhält man über die Wahl einer Einzelkombination.</p>";
+    h += "</table>" + this._bettungsTabelle(env.max, env);
+    return h + "<p class=\"hinweis\">K = maßgebende Kombination (Liste unten). Werte sind nicht gleichzeitig wirkende Extremwerte; zusammengehörige Schnittgrößen erhält man über die Wahl einer Einzelkombination.</p>";
   }
 }

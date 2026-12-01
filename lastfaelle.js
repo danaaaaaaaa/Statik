@@ -38,6 +38,8 @@ const TSB_VORBELEGUNG = {
 /** Kombinationsarten: Schlüssel -> Anzeigename */
 const KOMBI_TYPEN = {
   roh: "Alle Lasten unfaktoriert",
+  einzel: "Je Einwirkung einzeln (unfaktoriert)",
+  einzelGzt: "Je Einwirkung einzeln (mit Teilsicherheitsbeiwert, GZT)",
   gzt: "GZT Grundkombination (6.10)",
   gztA: "GZT außergewöhnlich (6.11b)",
   gzgChar: "GZG charakteristisch (6.14b)",
@@ -48,7 +50,7 @@ const KOMBI_TYPEN = {
 /** Erzeugt die maßgebenden Kombinationen aus den Einwirkungen. */
 class Kombinationen {
   /**
-   * @param {Array} gruppen [{name, art:'G'|'Q'|'A', psi0, psi1, psi2}]
+   * @param {Array} gruppen [{name, art:'G'|'Q'|'A', psi0, psi1, psi2, gs?, gi?}] (gs/gi: eigene Teilsicherheitsbeiwerte ungünstig/günstig, sonst globale)
    * @param {{gGsup:number, gGinf:number, gQ:number, gA:number}} tsb
    * @param {Set<number>} aktiv Indizes (0-basiert) der Einwirkungen, die Lasten enthalten
    */
@@ -57,6 +59,12 @@ class Kombinationen {
     // Kurzbezeichnung G1, Q1, Q2, A1 ...
     const zaehler = {};
     this.id = gruppen.map(x => { zaehler[x.art] = (zaehler[x.art] || 0) + 1; return x.art + zaehler[x.art]; });
+  }
+
+  /** Teilsicherheitsbeiwert der Einwirkung i: eigener Wert (gs ungünstig / gi günstig), sonst der globale Vorgabewert. */
+  _gam(i, eigen, vorgabe) {
+    const v = this.g[i] && this.g[i][eigen];
+    return Number.isFinite(v) && v !== null ? v : vorgabe;
   }
 
   _idx(art) { return this.g.map((x, i) => (x.art === art && this.aktiv.has(i) ? i : -1)).filter(i => i >= 0); }
@@ -73,7 +81,7 @@ class Kombinationen {
     const G = this._idx("G"), f = this.g.map(() => 0);
     const stufen = G.length <= 3 ? Kombinationen.teilmengen(G) : [[], G];       // Menge der "günstigen" Einwirkungen
     return stufen.map(guenstig => {
-      const v = [...f]; G.forEach(i => { v[i] = guenstig.includes(i) ? infFaktor : supFaktor; }); return v;
+      const v = [...f]; G.forEach(i => { v[i] = guenstig.includes(i) ? this._gam(i, "gi", infFaktor) : this._gam(i, "gs", supFaktor); }); return v;
     });
   }
 
@@ -87,6 +95,19 @@ class Kombinationen {
     const add = f => liste.push(f);
     if (typ === "roh") add(this.g.map((_, i) => (this.aktiv.has(i) ? 1 : 0)));
 
+    // Jede Einwirkung für sich allein (Faktor 1 bzw. eigener/globaler Teilsicherheitsbeiwert, ungünstig)
+    if (typ === "einzel" || typ === "einzelGzt") {
+      const vorg = { G: t.gGsup, Q: t.gQ, A: t.gA };
+      const einzeln = [];
+      this.g.forEach((p, i) => {
+        if (!this.aktiv.has(i)) return;
+        const f = this.g.map(() => 0);
+        f[i] = typ === "einzel" ? 1 : this._gam(i, "gs", vorg[p.art]);
+        einzeln.push({ faktoren: f, name: `${this.id[i]}${p.name ? " – " + p.name : ""}${typ === "einzel" ? "" : " (×" + (+f[i].toFixed(3)).toString().replace(".", ",") + ")"}` });
+      });
+      return einzeln;
+    }
+
     if (typ === "gzt" || typ === "gzgChar" || typ === "gzgHaeufig" || typ === "gzgQuasi") {
       const gzt = typ === "gzt";
       const gv = gzt ? this._gVarianten(t.gGsup, t.gGinf) : this._gVarianten(1, 1);
@@ -97,7 +118,7 @@ class Kombinationen {
           const q = this.g.map(() => 0);
           for (const i of S) {
             const p = this.g[i];
-            if (typ === "gzt") q[i] = t.gQ * (i === l ? 1 : p.psi0);
+            if (typ === "gzt") q[i] = this._gam(i, "gs", t.gQ) * (i === l ? 1 : p.psi0);
             else if (typ === "gzgChar") q[i] = i === l ? 1 : p.psi0;
             else if (typ === "gzgHaeufig") q[i] = i === l ? p.psi1 : p.psi2;
             else q[i] = p.psi2;
@@ -110,7 +131,7 @@ class Kombinationen {
       const gv = this._gVarianten(1, 1)[0];
       for (const a of (A.length ? A : [null])) for (const l of [null, ...Q]) {
         const f = [...gv];
-        if (a !== null) f[a] = t.gA;
+        if (a !== null) f[a] = this._gam(a, "gs", t.gA);
         for (const i of Q) f[i] = i === l ? this.g[i].psi1 : this.g[i].psi2;
         add(f);
       }
@@ -211,7 +232,11 @@ class Superposition {
       }
       return o;
     });
-    return { max, min, ext, reakt, versch, namen };
+    // Verformungsverläufe (Stabpunkte) punktweise als Minimum/Maximum, z. B. für Bettungsspannungen
+    const verfGrenzen = pick => b.staebe.map((s, si) => s.verf.map((p, k) => ({
+      x: p.x, ...Object.fromEntries(["u", "w", "dU", "dW"].map(g => [g, pick(...ergs.map(e => e.staebe[si].verf[k][g]))])),
+    })));
+    return { max, min, ext, reakt, versch, namen, verfMin: verfGrenzen(Math.min), verfMax: verfGrenzen(Math.max) };
   }
 }
 

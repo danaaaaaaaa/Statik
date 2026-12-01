@@ -327,6 +327,28 @@ const INFO = {
     text: "Werte aus einem Textauszug der DIN EN 1991-1-4 (Tab. 7.9, Abschn. 7.4); die Tabelle war teilweise schlecht lesbar – bitte gegen die Norm/NA prüfen. Für Geländer und Gitter stehen die Beiwerte nur in den Bildern 7.33–7.35: c<sub>f</sub> wird deshalb eingegeben (Voreinstellung 2,0 ist eine Annahme). Tafeln mit z<sub>g</sub> ≤ h/4 und b/h > 1 wie Wand behandeln.",
     normen: ["DIN EN 1991-1-4:2010 mit NA, 7.4 (Tab. 7.9, Bild 7.19), 7.4.3, 7.11"],
   },
+  modWiderlager: {
+    titel: "Betonwiderlager als Schalenmodell",
+    formeln: [
+      "Jedes Bauteil wird als Mittelfläche mit Dicke t definiert; Volumenkörper = Mittelfläche ± t/2",
+      "Bodenplatte: Mittelfläche in z = d/2 über den gesamten Grundriss; Widerlagerwand: Mittelebene x = t/2, von der Mittelfläche der Bodenplatte bis OK Wand",
+      "Kammerwand: Mittelebene (Vorgabe: Mitte der Widerlagerwand), ab OK Widerlagerwand; Flügelwand: Mittellinie = Außenkante um t/2 nach innen, vom Wandmittelebene bis zum freien Ende, Oberkante linear h₁ → h₂",
+      "V = Fläche der Mittelfläche · t; Überlappungsbereiche sind in den Bauteilen mehrfach enthalten",
+    ],
+    text: "Da die Mittelflächen bis zur Mittelfläche des Nachbarn reichen, liegen Teile im Volumen des Nachbarbauteils. Diese Teile werden als eigene Gruppe „<Bauteil> Überlappungsbereich“ geführt (Gruppennummer = freie Gruppe + 1), der Rest als Gruppe „<Bauteil>“. Die Gruppen lassen sich einzeln ein- und ausblenden. Der Koordinatenauszug (Punkte und Flächen) ist eine Zusatzfunktion zum Kopieren in andere Programme.",
+    normen: [],
+  },
+  modRahmen: {
+    titel: "Vollrahmen und Halbrahmen als Schalenmodell",
+    formeln: [
+      "Mittelflächen in den Systemlinien: Wände x = −t/2 bzw. W + t/2, Decke z = H + d/2, Sohle z = −d_S/2 (Fundamente z = −h/2)",
+      "Wände reichen von der Mittelfläche der Gründung bis zur Mittelfläche der Decke",
+      "Vollrahmen: Sohlplatte; Halbrahmen: je ein Fundament unter den Wänden (Überstände außen/innen)",
+      "V = Fläche der Mittelfläche · t; Überlappungsbereiche sind mehrfach enthalten",
+    ],
+    text: "Die Anschlussbereiche der Mittelflächen werden als „<Bauteil> Überlappungsbereich“ von den freien Bereichen getrennt und sind einzeln ein- und ausblendbar. Vouten, schiefwinklige Rahmen, Flügel und Kappen sind nicht berücksichtigt.",
+    normen: [],
+  },
   erdVogt: {
     titel: "Mobilisierter Erdwiderstand nach Vogt (RE-ING)",
     formeln: [
@@ -366,7 +388,7 @@ const INFO = {
   },
   swFeder: {
     titel: "Federlager und Bettung",
-    formeln: ["Knotenfeder: F = −c·u (c in kN/m, Richtungen X und Z)", "Bettung: q = −k·u (k in kN/m je m Stablänge, d. h. kN/m²)", "Systemlänge l<sub>e</sub> = (4·E·I/k)<sup>¼</sup>"],
+    formeln: ["Knotenfeder: F = −c·u (c in kN/m, Richtungen X und Z)", "Bettung: q = −k·u (k in kN/m je m Stablänge, d. h. kN/m²)", "Bettungsspannung: σ = q / b (Breite b der Bettungsfläche, leer = 1 m)", "Systemlänge l<sub>e</sub> = (4·E·I/k)<sup>¼</sup>"],
     text: "Federn an Knoten sind elastische Lager in globaler X- und Z-Richtung (kN/m). Die Bettung wirkt über die ganze Stablänge; „lokal“ bezieht k auf die Stabachsen (x′ längs, z′ quer), „global“ auf X und Z. Der Rechenkern teilt bettete Stäbe in kurze Abschnitte (Länge ≲ l<sub>e</sub>/4) und setzt Einzelfedern mit Einflusslänge an die Teilknoten (Winkler-Bettung, zugfest und druckfest – keine Abhebung). Federn und Bettung gelten als linear-elastisch; die Auflagerkräfte der Federn stehen in der Auflagertabelle, die Bettungskräfte als größte Werte je Stab unter den Extremwerten. Ein Bettungsmodul in kN/m³ wird mit der Stabbreite zu k in kN/m² (z. B. k<sub>s</sub> = 20 000 kN/m³ bei 0,5 m Breite → 10 000 kN/m²).",
     normen: ["Winkler-Bettungsmodell (kein Normverfahren)"],
   },
