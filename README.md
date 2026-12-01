@@ -167,4 +167,5 @@ St.-Venant-Torsion: Eingabe T [kNm] je Reiter, Kennwerte I_t/W_t (I, U, T, Hohlp
 - Bettung: neue Spalte Breite b; Ergebnistabelle „Bettungsspannungen“ (q und σ = q/b, min/max, auch für die Umhüllende).
 
 ## Version 26: SOFiMSHC-Ausgabe
-- Modellierung/Rahmen: Format „SOFiMSHC“ erzeugt SPT (Punkte) → SLN (Umrandungslinien aus den Flächenkanten, gemeinsame Kanten nur einmal) → SAR (Fläche mit Gruppe, Dicke, `OUTL` mit Vorzeichen für die Linienrichtung); zusätzlich „Kompletter SOFiMSHC-Block“.
+- Modellierung/Rahmen: Format „SOFiMSHC“ erzeugt SPT (Punkte) → SLN (Umrandungslinien aus den Flächenkanten, gemeinsame Kanten nur einmal) → SAR (Fläche mit Gruppe, Dicke, `SARB TYP AUS NL` (kommagetrennt, mit Vorzeichen) für die Linienrichtung); zusätzlich „Kompletter SOFiMSHC-Block“.
+- SAR-Zeile: `SAR NR n MNR … MBW … T … BEZ '…' GRP … [CB … CT …] [MCTL REGM]` + `SARB TYP AUS NL …`; MNR/MBW/CB/CT sind Textfelder (auch Variablen wie #ks_V); CB/CT nur bei gebetteten Bauteilen (Bodenplatte, Sohlplatte, Fundamente).

@@ -473,7 +473,7 @@ class ModellSeite {
     const m = {};
     for (const id of this.felder) {
       const e = document.getElementById(id), k = id.slice(3);
-      m[k] = e.type === "checkbox" ? e.checked : e.tagName === "SELECT" ? e.value : (e.value === "" ? NaN : parseFloat(e.value));
+      m[k] = e.type === "checkbox" ? e.checked : e.type === "text" ? e.value.trim() : e.tagName === "SELECT" ? e.value : (e.value === "" ? NaN : parseFloat(e.value));
     }
     return m;
   }
@@ -582,7 +582,7 @@ class ModellSeite {
   /**
    * SOFiMSHC-Eingabe: Punkte (SPT) -> Umrandungslinien (SLN) -> Strukturflächen (SAR).
    * Jede Fläche wird über ihre Randkanten beschrieben; gemeinsam genutzte Kanten eines Bauteils sind nur einmal als SLN
-   * vorhanden, die Gegenrichtung erhält in der Umrandung (OUTL) ein negatives Vorzeichen.
+   * vorhanden, die Gegenrichtung erhält in der Umrandung (SARB TYP AUS NL) ein negatives Vorzeichen.
    * @param {Array} bauteile Auswahl der Bauteile (Nummern der Linien beziehen sich auf das Gesamtmodell)
    * @returns {{spt:string[], sln:string[], sar:string[]}}
    */
@@ -603,15 +603,19 @@ class ModellSeite {
     for (const b of bauteile) {
       const tab = linien.get(b);
       b.punkte.forEach(p => spt.push(`SPT ${p.nr} ${z(p.x)} ${z(p.y)} ${z(p.z)}`));
-      sln.push(`$ ${b.name}`);
+      sln.push(`// ${b.name}`);
       for (const [key, nr] of tab) { const [a, e] = key.split("-"); sln.push(`SLN ${nr} ${a} ${e}`); }
-      sar.push(`$ ${b.name} (t = ${(+b.t.toFixed(3))} m)`);
+      sar.push(`// ${b.name} (t = ${(+b.t.toFixed(3))} m)`);
       for (const f of b.flaechen) {
         const rand = f.pn.map((a, i) => {
           const e = f.pn[(i + 1) % f.pn.length];
           return tab.has(`${a}-${e}`) ? tab.get(`${a}-${e}`) : -tab.get(`${e}-${a}`);
         });
-        sar.push(`SAR ${f.nr} GRP ${f.grp} T ${z(f.t)}`, `    OUTL ${rand.join(" ")}`);
+        // SAR-Attribute: Material (MNR, MBW), Dicke, Bezeichnung, Gruppe; Bettung (CB/CT) nur bei gebetteten Bauteilen; optional regelmäßige Vernetzung
+        const gebettet = m.sofBett && /^(Bodenplatte|Sohlplatte|Fundament)/.test(b.name);
+        const teile = [`SAR NR ${f.nr}`, m.sofMnr ? `MNR ${m.sofMnr}` : "", m.sofMbw ? `MBW ${m.sofMbw}` : "", `T ${z(f.t)}`, `BEZ '${f.gruppe}'`, `GRP ${f.grp}`,
+          gebettet && m.sofCB ? `CB ${m.sofCB}` : "", gebettet && m.sofCT ? `CT ${m.sofCT}` : "", m.sofMctl ? "MCTL REGM" : ""];
+        sar.push(teile.filter(Boolean).join(" "), `SARB TYP AUS NL ${rand.join(",")}`);
       }
     }
     return { spt, sln, sar };
@@ -649,7 +653,7 @@ class ModellSeite {
 /** Reiter „Widerlager“ */
 class ModellierungSeite extends ModellSeite {
   static FELDER = ["mo-bpB", "mo-bpD", "mo-bpLv", "mo-bpLh", "mo-wwT", "mo-wwH", "mo-wwB", "mo-kwAn", "mo-kwT", "mo-kwH", "mo-kwBue", "mo-kwX",
-    "mo-fwAn", "mo-fwL", "mo-fwT", "mo-fwH1", "mo-fwH2", "mo-fwW", "mo-fwX", "mo-gamma", "mo-zref", "mo-xrichtung", "mo-nummer", "mo-fmt", "mo-dez"];
+    "mo-fwAn", "mo-fwL", "mo-fwT", "mo-fwH1", "mo-fwH2", "mo-fwW", "mo-fwX", "mo-gamma", "mo-zref", "mo-xrichtung", "mo-nummer", "mo-fmt", "mo-dez", "mo-sofMnr", "mo-sofMbw", "mo-sofBett", "mo-sofCB", "mo-sofCT", "mo-sofMctl"];
 
   constructor() {
     super({ p: "mo-", sektion: "modellierung", schluessel: "modellierung-slots-2", felder: ModellierungSeite.FELDER, beispiel: ModellierungSeite.BEISPIEL,
@@ -659,14 +663,14 @@ class ModellierungSeite extends ModellSeite {
   /** Parameter (Schlüssel ohne Präfix) */
   static BEISPIEL() {
     return { bpB: 12, bpD: 1.5, bpLv: 1.5, bpLh: 4.5, wwT: 2, wwH: 6, wwB: 10.5, kwAn: "ja", kwT: 0.6, kwH: 2, kwBue: false, kwX: NaN,
-      fwAn: "beide", fwL: 4.5, fwT: 0.8, fwH1: 8, fwH2: 3, fwW: 0, fwX: NaN, gamma: 25, zref: "uk", xrichtung: "hinten", nummer: "element", fmt: "tab", dez: "komma" };
+      fwAn: "beide", fwL: 4.5, fwT: 0.8, fwH1: 8, fwH2: 3, fwW: 0, fwX: NaN, gamma: 25, zref: "uk", xrichtung: "hinten", nummer: "element", fmt: "tab", dez: "komma", sofMnr: "1", sofMbw: "", sofBett: false, sofCB: "", sofCT: "", sofMctl: false };
   }
 }
 
 /** Reiter „Rahmen“: Vollrahmen und Halbrahmen */
 class RahmenSeite extends ModellSeite {
   static FELDER = ["ra-art", "ra-W", "ra-H", "ra-L", "ra-tw", "ra-dD", "ra-dS", "ra-so", "ra-fh", "ra-fa", "ra-fi",
-    "ra-gamma", "ra-zref", "ra-nummer", "ra-fmt", "ra-dez"];
+    "ra-gamma", "ra-zref", "ra-nummer", "ra-fmt", "ra-dez", "ra-sofMnr", "ra-sofMbw", "ra-sofBett", "ra-sofCB", "ra-sofCT", "ra-sofMctl"];
 
   constructor() {
     super({ p: "ra-", sektion: "rahmen", schluessel: "rahmen-slots-2", felder: RahmenSeite.FELDER, beispiel: RahmenSeite.BEISPIEL,
@@ -675,6 +679,6 @@ class RahmenSeite extends ModellSeite {
 
   static BEISPIEL() {
     return { art: "voll", W: 8, H: 5, L: 12, tw: 0.8, dD: 0.9, dS: 0.9, so: 0, fh: 1.2, fa: 0.5, fi: 0.5,
-      gamma: 25, zref: "uk", nummer: "element", fmt: "tab", dez: "komma" };
+      gamma: 25, zref: "uk", nummer: "element", fmt: "tab", dez: "komma", sofMnr: "1", sofMbw: "", sofBett: false, sofCB: "", sofCT: "", sofMctl: false };
   }
 }

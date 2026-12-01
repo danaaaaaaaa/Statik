@@ -244,9 +244,15 @@
             <label><span>Format</span><select id="mo-fmt"><option value="tab">Tabelle (Tab-getrennt)</option><option value="spt">SOFiMSHC (SPT, SLN, SAR)</option></select></label>
             <label data-nur="mo-fmt=tab"><span>Dezimalzeichen</span><select id="mo-dez"><option value="komma">Komma</option><option value="punkt">Punkt</option></select></label>
             <label><span>Nummerierung</span><select id="mo-nummer"><option value="element">je Bauteil (101, 201 …)</option><option value="fort">fortlaufend ab 1</option></select></label>
+            <label data-nur="mo-fmt=spt"><span>Materialnummer MNR</span><input type="text" id="mo-sofMnr" value="1"></label>
+            <label data-nur="mo-fmt=spt"><span>Bewehrungsmaterial MBW (leer = weglassen)</span><input type="text" id="mo-sofMbw"></label>
+            <label class="cb" data-nur="mo-fmt=spt" style="grid-column:1 / -1"><input type="checkbox" id="mo-sofMctl"> Regelmäßige Vernetzung (MCTL REGM) ausgeben</label>
+            <label class="cb" data-nur="mo-fmt=spt" style="grid-column:1 / -1"><input type="checkbox" id="mo-sofBett"> Gebettete Bauteile (Bodenplatte): Bettung CB / CT ausgeben</label>
+            <label data-nur="mo-fmt=spt;mo-sofBett=an"><span>CB (Bettung quer, z. B. #ks_V)</span><input type="text" id="mo-sofCB"></label>
+            <label data-nur="mo-fmt=spt;mo-sofBett=an"><span>CT (Bettung tangential, z. B. #ks_H)</span><input type="text" id="mo-sofCT"></label>
           </div>
           <p><button type="button" id="mo-alle-punkte">Alle Punkte kopieren</button> <button type="button" id="mo-alle-flaechen">Alle Flächen kopieren</button> <button type="button" id="mo-alle-komplett" data-nur="mo-fmt=spt">Kompletter SOFiMSHC-Block</button> <span id="mo-kopiert" class="hinweis"></span></p>
-          <p class="hinweis">Je Bauteil die Eckpunkte der Mittelflächen und die Flächen mit Gruppennummer (frei = Bauteil, Überlappung = Bauteil + 1), Dicke siehe Kennwerte. Tabellenformat: Flächenliste mit Nr, Gruppe, Dicke, Punkten. SOFiMSHC: Punkte = SPT; „Flächen“ = SLN (Umrandungslinien aus den Punkten) + SAR (Strukturflächen mit Gruppe, Dicke und Umrandung OUTL, negatives Vorzeichen = Linie gegen ihre Richtung); „Kompletter Block“ = Programmkopf + SPT + SLN + SAR. Materialnummer (MNO) ist in Sofistik zu ergänzen. Zeile anklicken markiert den Punkt in den Zeichnungen.</p>
+          <p class="hinweis">Je Bauteil die Eckpunkte der Mittelflächen und die Flächen mit Gruppennummer (frei = Bauteil, Überlappung = Bauteil + 1), Dicke siehe Kennwerte. Tabellenformat: Flächenliste mit Nr, Gruppe, Dicke, Punkten. SOFiMSHC: Punkte = SPT; „Flächen“ = SLN (Umrandungslinien aus den Punkten) + SAR (Strukturflächen mit Gruppe, Dicke und Umrandung „SARB TYP AUS NL“, negatives Vorzeichen = Linie gegen ihre Richtung); „Kompletter Block“ = Programmkopf + SPT + SLN + SAR. Materialnummer (MNO) ist in Sofistik zu ergänzen. Zeile anklicken markiert den Punkt in den Zeichnungen.</p>
           <div id="mo-tabellen"></div>
         </details>
       </div>
@@ -306,9 +312,15 @@
             <label><span>Format</span><select id="ra-fmt"><option value="tab">Tabelle (Tab-getrennt)</option><option value="spt">SOFiMSHC (SPT, SLN, SAR)</option></select></label>
             <label data-nur="ra-fmt=tab"><span>Dezimalzeichen</span><select id="ra-dez"><option value="komma">Komma</option><option value="punkt">Punkt</option></select></label>
             <label><span>Nummerierung</span><select id="ra-nummer"><option value="element">je Bauteil (101, 201 …)</option><option value="fort">fortlaufend ab 1</option></select></label>
+            <label data-nur="ra-fmt=spt"><span>Materialnummer MNR</span><input type="text" id="ra-sofMnr" value="1"></label>
+            <label data-nur="ra-fmt=spt"><span>Bewehrungsmaterial MBW (leer = weglassen)</span><input type="text" id="ra-sofMbw"></label>
+            <label class="cb" data-nur="ra-fmt=spt" style="grid-column:1 / -1"><input type="checkbox" id="ra-sofMctl"> Regelmäßige Vernetzung (MCTL REGM) ausgeben</label>
+            <label class="cb" data-nur="ra-fmt=spt" style="grid-column:1 / -1"><input type="checkbox" id="ra-sofBett"> Gebettete Bauteile (Sohlplatte, Fundamente): Bettung CB / CT ausgeben</label>
+            <label data-nur="ra-fmt=spt;ra-sofBett=an"><span>CB (Bettung quer, z. B. #ks_V)</span><input type="text" id="ra-sofCB"></label>
+            <label data-nur="ra-fmt=spt;ra-sofBett=an"><span>CT (Bettung tangential, z. B. #ks_H)</span><input type="text" id="ra-sofCT"></label>
           </div>
           <p><button type="button" id="ra-alle-punkte">Alle Punkte kopieren</button> <button type="button" id="ra-alle-flaechen">Alle Flächen kopieren</button> <button type="button" id="ra-alle-komplett" data-nur="ra-fmt=spt">Kompletter SOFiMSHC-Block</button> <span id="ra-kopiert" class="hinweis"></span></p>
-          <p class="hinweis">Je Bauteil die Eckpunkte der Mittelflächen und die Flächen mit Gruppennummer (frei = Bauteil, Überlappung = Bauteil + 1), Dicke siehe Kennwerte. Tabellenformat: Flächenliste mit Nr, Gruppe, Dicke, Punkten. SOFiMSHC: Punkte = SPT; „Flächen“ = SLN (Umrandungslinien aus den Punkten) + SAR (Strukturflächen mit Gruppe, Dicke und Umrandung OUTL, negatives Vorzeichen = Linie gegen ihre Richtung); „Kompletter Block“ = Programmkopf + SPT + SLN + SAR. Materialnummer (MNO) ist in Sofistik zu ergänzen. Zeile anklicken markiert den Punkt in den Zeichnungen.</p>
+          <p class="hinweis">Je Bauteil die Eckpunkte der Mittelflächen und die Flächen mit Gruppennummer (frei = Bauteil, Überlappung = Bauteil + 1), Dicke siehe Kennwerte. Tabellenformat: Flächenliste mit Nr, Gruppe, Dicke, Punkten. SOFiMSHC: Punkte = SPT; „Flächen“ = SLN (Umrandungslinien aus den Punkten) + SAR (Strukturflächen mit Gruppe, Dicke und Umrandung „SARB TYP AUS NL“, negatives Vorzeichen = Linie gegen ihre Richtung); „Kompletter Block“ = Programmkopf + SPT + SLN + SAR. Materialnummer (MNO) ist in Sofistik zu ergänzen. Zeile anklicken markiert den Punkt in den Zeichnungen.</p>
           <div id="ra-tabellen"></div>
         </details>
       </div>
