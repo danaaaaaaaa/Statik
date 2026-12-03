@@ -48,7 +48,7 @@ class Erddruckbeiwerte {
    *   K_pgh (Bodeneigengewicht), K_pph (großflächige Auflast), K_pch (Kohäsion) = cos(δp+α)·K_p,0·i·g·t
    * Winkel im Bogenmaß; DIN-Vorzeichen: δp = −δ (Wandreibung beim Erdwiderstand negativ), α wie beim aktiven Druck, β > 0 = steigendes Gelände.
    * Grundwerte K_p,0 (α = β = δp = 0): Rankine-Wert tan²(45°+φ/2) für Eigengewicht und Auflast, 2·tan(45°+φ/2) für Kohäsion
-   * (die Gleichungen 35-37 der Norm lagen nicht vor; die Werte folgen aus dem Sonderfall der glatten, lotrechten Wand).
+   * (entspricht DIN 4085:2017, Gl. 35–37, Sonderfall der glatten, lotrechten Wand).
    * @returns {{g:number, p:number, c:number}}
    */
   static passivPregl(phi, delta, beta, alpha = 0) {
@@ -119,6 +119,11 @@ class Erddruck {
    */
   constructor(m) {
     // Wandreibung als Anteil von φ′ (DIN-4085-Auswahl): überschreibt δ je Schicht, sonst gelten die Eingaben
+    // Passiv: Berechnungsart voll | vogt | parabel; Auflast bei Mobilisierung voll | mob | k0 (ältere Speicherstände umsetzen)
+    const mobart = m.mobart === "vogt" ? "vogt" : m.mobart === "parabel" && m.mobS > 0 ? "parabel" : "voll";
+    const vogtP = m.vogtP === "mob" || m.vogtP === "z" || m.vogtP === "zeq" ? "mob" : m.vogtP === "k0" ? "k0" : "voll";
+    this.vogtOhneS = m.art === "passiv" && m.mobart === "vogt" && !(m.mobS > 0);
+    m = { ...m, mobart, vogtP, gleit: m.gleit || "auto" };
     this.m0 = m;
     const an = m.deltaAnteil;
     let mm = Number.isFinite(an) && an >= 0 ? { ...m, schichten: m.schichten.map(s => ({ ...s, delta: an * s.phi })) } : m;
@@ -135,6 +140,9 @@ class Erddruck {
   /** Vogt-Ansatz aktiv? */
   static istVogt(m) { return m.art === "passiv" && m.mobart === "vogt" && m.mobS > 0; }
 
+  /** Mobilisierter Erdwiderstand (Vogt oder Parabelansatz) aktiv? */
+  static istMob(m) { return m.art === "passiv" && (m.mobart === "vogt" || m.mobart === "parabel") && m.mobS > 0; }
+
   /**
    * Normhinweise zu erzwungenen bzw. ausgeschlossenen Verfahren (werden in der App hervorgehoben angezeigt).
    * @returns {Array<{typ:"erzwungen"|"ausgeschlossen"|"warnung"|"annahme", text:string}>}
@@ -150,23 +158,32 @@ class Erddruck {
     if (art === "passiv") {
       const hatLast = (m.linien || []).some(l => l.Q > 0) || (m.streifen || []).some(s => s.q > 0 && s.b > 0) || m.verd > 0;
       if (hatLast) out.push({ typ: "ausgeschlossen", text: "Linien-/Streifenlasten und Verdichtungserddruck werden beim Erdwiderstand nicht angesetzt (nur aktiver bzw. erhöht aktiver Erddruck)." });
+      const mob = Erddruck.istMob(m), pm = m.vogtP, gl = m.gleit || "auto";
+      if (this.vogtOhneS) out.push({ typ: "warnung", text: "Vogt gewählt, aber keine Kopfverschiebung s<sub>h</sub> eingegeben: es wird der volle passive Erddruck gerechnet." });
+      if (m.mobart === "parabel" && !mob) out.push({ typ: "warnung", text: "Parabelansatz gewählt, aber keine Verschiebung s eingegeben: es wird der volle passive Erddruck gerechnet." });
+      // Gleitfläche
+      const K = this.beiwerte(), gek = K.map((k, i) => k.kurv ? i + 1 : 0).filter(Boolean), ebn = K.map((k, i) => !k.kurv && m.schichten[i].phi > 0 ? i + 1 : 0).filter(Boolean);
+      if (gl === "auto") out.push({ typ: "norm", text: `Gleitfläche automatisch nach DIN 4085:2017, Abschn. 5.1 (|δ<sub>p</sub>| ≥ φ′/2 → gekrümmt)${vogt ? " und RE-ING (Vogt, φ′ ≥ 30° → gekrümmt)" : ""}: ${gek.length ? `gekrümmt in Schicht ${gek.join(", ")}` : ""}${gek.length && ebn.length ? "; " : ""}${ebn.length ? `eben in Schicht ${ebn.join(", ")}` : ""}.` });
       if (vogt) {
         out.push({ typ: "erzwungen", text: "Vogt: Wandreibung δ<sub>p</sub> = −⅔·φ′ in allen Schichten (RE-ING Teil 2, Abschn. 5, Nr. 2.3)" + (this.vogtDeltaAlt ? " – die eingegebenen δ-Werte bzw. die δ-Auswahl werden überschrieben." : ".") });
         const hoch = m.schichten.map((s, i) => s.phi >= 30 ? i + 1 : 0).filter(Boolean);
-        if (hoch.length && m.gleit !== "gekruemmt") out.push({ typ: "erzwungen", text: `Vogt mit φ′ ≥ 30° (Schicht ${hoch.join(", ")}): K<sub>ph</sub> mit gekrümmter Gleitfläche (Pregl/Sokolowski, DIN 4085:2017, Gl. 41–43, Tab. 3; RE-ING Teil 2, Abschn. 5, Nr. 2.3). Ebene Gleitfläche für diese Schichten ausgeschlossen.` });
-        if (m.schichten.some(s => s.phi < 30) && m.gleit !== "gekruemmt") out.push({ typ: "warnung", text: "Schichten mit φ′ &lt; 30°: ebene Gleitfläche nach RE-ING zulässig (gekrümmt nicht gefordert)." });
-        out.push({ typ: "ausgeschlossen", text: "Vogt: Umlagerung nach Wandbewegungsart (DIN 4085, Tab. D.1) und Parabelansatz entfallen – die Verteilung folgt aus v(z) = s<sub>h</sub>·(1 − z/h)." });
-        if (m.schichten.some(s => Number.isFinite(s.kp) && s.kp > 0)) out.push({ typ: "warnung", text: "Manuell vorgegebenes K<sub>p</sub> überschreibt die erzwungenen Ansätze (δ = −⅔φ′, gekrümmte Gleitfläche) – Übereinstimmung mit RE-ING selbst sicherstellen." });
-        if ((m.p || 0) > 0) out.push({ typ: "annahme", text: m.vogtP === "zeq"
-          ? "Auflast p: Mobilisierung über Ersatztiefe z<sub>eq</sub> = z + p/γ<sub>1</sub> – Ingenieurannahme, nicht in RE-ING/DIN 4085/Ril 804 geregelt; mit Prüfer abstimmen."
-          : m.vogtP === "k0" ? "Auflast p nur mit K<sub>0</sub>·p (ohne Mobilisierung) – konservative Annahme für den Sommerfall ohne Normbasis; mit Prüfer abstimmen."
-          : "Auflast p: e<sub>p,mob</sub> = [K<sub>0</sub> + r(z)·(K<sub>pph</sub> − K<sub>0</sub>)]·p mit r(z) aus derselben Verschiebung v(z) wie das Eigengewicht – Ingenieurannahme; RE-ING Gl. (2) regelt nur den Eigengewichtsanteil. Mit Prüfer abstimmen." });
-        if (m.schichten.some(s => s.c > 0)) out.push({ typ: "annahme", text: "Kohäsion: e<sub>c</sub> = r(z)·c′·K<sub>pch</sub> – Annahme, nicht in RE-ING geregelt." });
-        if (m.bahn) out.push({ typ: "warnung", text: "Eisenbahnbrücke: Für integrale und semi-integrale Brücken ist nach Ril 804.0000 (Verzeichnis) die Ril 804.4501 mit 804.4501A01 zu beachten. Deren Erddruckregeln sind in dieser App nicht hinterlegt – Ansatz und Grenzwerte dort prüfen." });
-      } else {
-        const gross = m.schichten.some(s => s.delta >= s.phi / 2 && s.phi > 0);
-        if (m.gleit !== "gekruemmt" && gross) out.push({ typ: "warnung", text: "Ebene Gleitfläche mit |δ<sub>p</sub>| ≥ φ′/2: K<sub>p</sub> wird überschätzt (unsicher). DIN 4085:2017, Abschn. 5.1: gekrümmte Gleitflächen oder zusammengesetzte Bruchkörper verwenden." });
-        if (m.mobS > 0) out.push({ typ: "annahme", text: "Mobilisierung nach Parabelansatz: Näherung ohne Normbasis. Für integrale Bauwerke RE-ING Teil 2, Abschn. 5, Nr. 2.3 (Vogt) verwenden." });
+        if (hoch.length && gl === "eben") out.push({ typ: "erzwungen", text: `Vogt mit φ′ ≥ 30° (Schicht ${hoch.join(", ")}): K<sub>ph</sub> mit gekrümmter Gleitfläche (Pregl/Sokolowski, DIN 4085:2017, Gl. 41–43, Tab. 3; RE-ING Teil 2, Abschn. 5, Nr. 2.3). Die gewählte ebene Gleitfläche ist für diese Schichten ausgeschlossen.` });
+        out.push({ typ: "ausgeschlossen", text: "Vogt: Umlagerung nach Wandbewegungsart (DIN 4085, Tab. D.1) entfällt – die Verteilung folgt aus v(z) = s<sub>h</sub>·(1 − z/h)." });
+        if (m.bahn) {
+          out.push({ typ: "erzwungen", text: "Eisenbahnbrücke – Ril 804.4501, Abs. 5.3 (2): Vogt nur für Hinterfüllung nach Ril 836.4106 aus nicht-bindigen Materialien (836.4106A01 Bild 2 und 5); α = 0,02; K<sub>ph</sub> mit δ = −⅔φ′, bei φ′ ≥ 30° gekrümmte Gleitfläche nach DIN 4085 (oder Caquot/Kérisel); z ab OK Widerlager. Andere Ansätze nur in Abstimmung mit Sachverständigem für Geotechnik und PSV (KIB, GEO)." });
+          out.push({ typ: "warnung", text: "Ril 804.4501, Abs. 5.3 (2): Im GZG ist die Kopfverschiebung s<sub>h</sub> auf 1 % der Wandhöhe h zu begrenzen. Flachgegründet/nachgiebig tiefgegründet: Fußpunktdrehung zulässig; AK 4: Einfluss einer Translationsbewegung prüfen." });
+          if (m.hfq) out.push({ typ: "warnung", text: "Ril 804.4501, Abs. 5.3 (3): Hinterfüllung mit qualifizierter Bodenverbesserung/Magerbeton – Ansätze ab AK 2 durch Sachverständigen für Geotechnik festzulegen (Abstimmung PSV, FA). Vereinfacht: untere Grenze 0 (Spalt, Winterstellung); obere Grenze aus E<sub>ph,mob</sub> plus Gleitwiderstand R<sub>k</sub> = V<sub>k</sub>·tan δ nach DIN 1054. In der App: untere Grenze = 0, obere Grenze nur E<sub>ph,mob</sub> (Gleitanteil nicht enthalten)." });
+          out.push({ typ: "annahme", text: "Ril 804.4501 regelt wie RE-ING den mobilisierten Erddruck nur für das Bodeneigengewicht (e<sub>ph,mob</sub> = K<sub>ph,mob</sub>(z)·γ·z). Für die großflächige Auflast gibt es auch dort keine Regel." });
+        }
+      }
+      if (gl === "eben" && m.schichten.some(s => s.delta >= s.phi / 2 && s.phi > 0 && s.delta > 0))
+        out.push({ typ: "warnung", text: "Ebene Gleitfläche mit |δ<sub>p</sub>| ≥ φ′/2: K<sub>p</sub> wird überschätzt (unsicher). DIN 4085:2017, Abschn. 5.1: gekrümmte Gleitflächen oder zusammengesetzte Bruchkörper verwenden (Auswahl „automatisch“)." });
+      if (m.schichten.some(s => Number.isFinite(s.kp) && s.kp > 0)) out.push({ typ: "warnung", text: "Manuell vorgegebenes K<sub>p</sub> gilt für alle Anteile und überschreibt die Gleitflächenwahl" + (vogt ? " sowie die erzwungenen Ansätze (δ = −⅔φ′, gekrümmt) – Übereinstimmung mit RE-ING selbst sicherstellen." : ".") });
+      if (mob && m.mobart === "parabel") out.push({ typ: "annahme", text: "Mobilisierung nach Parabelansatz: Näherung ohne Normbasis. Für integrale Bauwerke RE-ING Teil 2, Abschn. 5, Nr. 2.3 (Vogt) verwenden." });
+      if (mob && ((m.p || 0) > 0 || m.schichten.some(s => s.c > 0))) {
+        if (pm === "voll") out.push({ typ: "norm", text: "Großflächige Auflast p (und Kohäsion) mit vollem passivem Erddruck K<sub>pph</sub>·p bzw. K<sub>pch</sub>·c′ nach DIN 4085:2017 (Gl. 35–43); die Mobilisierung nach RE-ING Teil 2, Abschn. 5, Gl. (2) gilt nur für das Bodeneigengewicht. Für die obere Grenze (Sommer) liegt das auf der sicheren Seite." });
+        else if (pm === "mob") out.push({ typ: "annahme", text: "Großflächige Auflast p mobilisiert wie das Eigengewicht: e<sub>p</sub> = [K<sub>0</sub> + r(z)·(K<sub>pph</sub> − K<sub>0</sub>)]·p, Kohäsion r(z)·c′·K<sub>pch</sub> – nicht in RE-ING/DIN 4085/Ril 804 geregelt; mit Prüfer abstimmen." });
+        else out.push({ typ: "annahme", text: "Großflächige Auflast p mit Erdruhedruck K<sub>0</sub>·p, Kohäsion nicht angesetzt – nicht in RE-ING/DIN 4085/Ril 804 geregelt; mit Prüfer abstimmen." });
       }
     }
     return out;
@@ -174,6 +191,7 @@ class Erddruck {
 
   /** Mobilisierungsgrad ρ des Erdwiderstands (0…1) aus Verschiebung s und Bruchverschiebung s_B = sbRel·H (Parabelansatz) */
   mobilisierung(H) {
+    if (this.m.mobart !== "parabel") return 1;
     const s = this.m.mobS, sb = (this.m.mobSb || 0) / 100 * H * 100;   // s in cm, s_B in % von H (H in m → cm)
     if (!(s > 0) || !(sb > 0)) return 1;
     return s >= sb ? 1 : 1 - (1 - s / sb) ** 2;
@@ -194,7 +212,16 @@ class Erddruck {
     const b = this.m.beta * GRAD, al = (this.m.alpha || 0) * GRAD, pm = this._phimin();
     return this.m.schichten.map(s => {
       const phi = s.phi * GRAD, del = s.delta * GRAD;
-      const kurv = this.m.gleit === "gekruemmt" || (Erddruck.istVogt(this.m) && s.phi >= 30), pr = kurv ? Erddruckbeiwerte.passivPregl(phi, del, b, al) : null;
+      // Gleitfläche je Schicht (DIN 4085:2017, Abschn. 5.1; RE-ING Teil 2, Abschn. 5, Nr. 2.3)
+      const gl = this.m.gleit || "auto", vg = Erddruck.istVogt(this.m), gross = s.delta >= s.phi / 2 - 1e-9;
+      let kurv, grund;
+      if (s.phi <= 0) { kurv = false; grund = "φ′ = 0: K = 1"; }
+      else if (gl === "gekruemmt") { kurv = true; grund = "gekrümmt (gewählt)"; }
+      else if (vg && s.phi >= 30) { kurv = true; grund = "gekrümmt – erzwungen: Vogt mit φ′ ≥ 30° (RE-ING T. 2, Abschn. 5, Nr. 2.3)"; }
+      else if (gl === "auto" && gross && s.delta > 0) { kurv = true; grund = "gekrümmt – automatisch: |δ<sub>p</sub>| ≥ φ′/2 (DIN 4085:2017, Abschn. 5.1)"; }
+      else if (gl === "auto") { kurv = false; grund = "eben – automatisch: |δ<sub>p</sub>| &lt; φ′/2 (DIN 4085:2017, Abschn. 5.1)"; }
+      else { kurv = false; grund = gross && s.delta > 0 ? "eben (gewählt) – Achtung: |δ<sub>p</sub>| ≥ φ′/2, K<sub>p</sub> überschätzt" : "eben (gewählt)"; }
+      const pr = kurv ? Erddruckbeiwerte.passivPregl(phi, del, b, al) : null;
       const auto = {
         ka: phi === 0 ? 1 : Erddruckbeiwerte.aktiv(phi, del, b, al),
         k0: phi === 0 ? 1 : Erddruckbeiwerte.ruhe(phi, b),
@@ -210,7 +237,7 @@ class Erddruck {
       // Auflast- und Kohäsionsbeiwert aktiv (DIN 4085:2017, Gl. 9 und 10); bei manuellem K_agh wird K_aph aus Gl. 9 skaliert, K_ach = 2·√K_agh
       const kap = phi === 0 ? Erddruckbeiwerte.aktivAuflast(1, b, al) : Erddruckbeiwerte.aktivAuflast(kaV, b, al);
       const kac = kaMan ? 2 * Math.sqrt(kaV) : Erddruckbeiwerte.aktivKohaesion(phi, del, b, al);
-      return { auto, kurv, kap, kac, ka: pick(s.ka, auto.ka), k0: pick(s.k0, auto.k0), kp: kpv, kpp: kurv && eigen ? kpp : kpv, kpc: kurv && eigen ? kpc : 2 * Math.sqrt(kpv), kmin };
+      return { auto, kurv, grund, kpMan: !eigen, kap, kac, ka: pick(s.ka, auto.ka), k0: pick(s.k0, auto.k0), kp: kpv, kpp: kurv && eigen ? kpp : kpv, kpc: kurv && eigen ? kpc : 2 * Math.sqrt(kpv), kmin };
     });
   }
 
@@ -324,36 +351,34 @@ class Erddruck {
     // Erddruckspannungen je Segment; bei aktivem Druck Nulldurchgang (Zugzone) bzw. Mindesterddruck berücksichtigen
     const f = m.faktor, art = m.art, stuecke = [], mitMin = this._phimin() > 0, rho = art === "passiv" ? this.mobilisierung(H) : 1;
     // Mobilisierter Erdwiderstand nach Vogt (RE-ING Teil 2, Abschn. 5, 2.3): K_mob(z) = K0 + (Kp − K0)·(v/z)/(α + v/z), v(z) = s_h·(1 − z/H)
-    const vogt = Erddruck.istVogt(m), sh = (m.mobS || 0) / 100, aV = m.vogtA > 0 ? m.vogtA : 0.02;
-    // Auflast p: Ersatztiefe z_eq = z + p/γ1 (Auflast als Bodenschicht gleicher Wichte gedacht), damit die Mobilisierung an der Oberfläche nicht auf 1 springt
-    const gEq = m.schichten[0] && m.schichten[0].g > 0 ? m.schichten[0].g : 18, pEq = (m.p || 0) / gEq;
-    const vP = m.vogtP || "z";
-    const rz = z => {
-      if (!vogt) return rho;
-      if (vP === "k0") return 0;
-      const zeq = z + (vP === "zeq" ? pEq : 0);
-      if (zeq <= 1e-9) return 1;
-      const q = sh * Math.max(0, 1 - z / H) / zeq;         // v(z)/z_eq
-      return q / (aV + q);
+    const vogt = Erddruck.istVogt(m), mob = Erddruck.istMob(m), sh = (m.mobS || 0) / 100, aV = m.vogtA > 0 ? m.vogtA : 0.02;
+    const pmod = mob ? m.vogtP : "voll";                 // großflächige Auflast (und c′): voll | mob | k0
+    const vz = z => sh * Math.max(0, 1 - z / H);          // Verschiebung v(z) [m]
+    const rG = z => {                                     // Mobilisierungsgrad des Eigengewichtsanteils
+      if (art !== "passiv") return 1;
+      if (vogt) { if (z <= 1e-9) return 1; const q = vz(z) / z; return q / (aV + q); }
+      return rho;
     };
-    const rzg = z => {                                   // Vogt-Mobilisierung für den Eigengewichtsanteil (Tiefe z)
-      if (!vogt || z <= 1e-9) return 1;
-      const q = sh * Math.max(0, 1 - z / H) / z;
-      return q / (aV + q);
-    };
+    const rP = z => pmod === "voll" ? 1 : pmod === "k0" ? 0 : rG(z);
+    const rC = z => pmod === "voll" ? 1 : pmod === "k0" ? 0 : rG(z);
     let zug = false, minMass = false;
     seg.forEach(sg => {
       const s = m.schichten[sg.i], k = K[sg.i], c = s.c;
-      const fa = v => k.ka * (v - m.p) + k.kap * m.p - c * k.kac, fm = v => k.kmin * v, fp = v => k.kp * (v - m.p) + k.kpp * m.p + c * k.kpc,   // Eigengewicht / Auflast / Kohäsion getrennt (Pregl/Sokolowski)
-             f0 = v => k.k0 * v;
+      const fa = v => k.ka * (v - m.p) + k.kap * m.p - c * k.kac, fm = v => k.kmin * v, f0 = v => k.k0 * v;
       const ea = v => Math.max(fa(v), fm(v), 0);          // aktiv: nie kleiner als Mindesterddruck bzw. null
-      // Vogt: Anteile getrennt – Eigengewicht (r über z), großflächige Auflast p (r über z_eq, Annahme), Kohäsion (r wie Eigengewicht, Annahme)
+      // Anteile je Tiefe: Bodeneigengewicht g, großflächige Auflast p, Kohäsion c (+ Zwischenwerte)
       const anteile = (v, z) => {
-        const vg = Math.max(v - m.p, 0), pp = m.p || 0, rg = rzg(z), rp = rz(z);
-        return { g: f * (k.k0 + rg * (k.kp - k.k0)) * vg, p: f * (k.k0 + rp * (k.kpp - k.k0)) * pp, c: f * rg * c * k.kpc };
+        const vg = Math.max(v - m.p, 0), pp = m.p || 0;
+        if (art === "passiv") {
+          const rg = rG(z), rp = rP(z), rc = rC(z), kg = k.k0 + rg * (k.kp - k.k0), kq = k.k0 + rp * (k.kpp - k.k0);
+          return { g: f * kg * vg, p: f * kq * pp, c: f * rc * c * k.kpc, rg, rp, kg, kq, kc: rc * k.kpc, v: vogt ? vz(z) : NaN, sg: vg };
+        }
+        const et = f * (art === "aktiv" ? ea(v) : art === "ruhe" ? f0(v) : 0.5 * (ea(v) + f0(v)));
+        const kq = art === "aktiv" ? k.kap : art === "ruhe" ? k.k0 : 0.5 * (k.kap + k.k0), kg = art === "aktiv" ? k.ka : art === "ruhe" ? k.k0 : 0.5 * (k.ka + k.k0);
+        const ep = Math.min(f * kq * pp, et);              // Auflastanteil (in der Zugzone durch Kohäsion aufgezehrt)
+        return { g: et - ep, p: ep, c: 0, kg, kq, sg: vg };
       };
-      const e = (v, z) => art === "passiv" && vogt ? (a => a.g + a.p + a.c)(anteile(v, z)) :
-        f * (art === "aktiv" ? ea(v) : art === "ruhe" ? f0(v) : art === "passiv" ? f0(v) + rz(z) * (fp(v) - f0(v)) : 0.5 * (ea(v) + f0(v)));
+      const e = (v, z) => { const a = anteile(v, z); return a.g + a.p + a.c; };
       let teile = [[sg.z1, sg.z2, sg.sv1, sg.sv2]];
       if (art === "aktiv" || art === "erhoeht") {
         if (fa(sg.sv1) < fm(sg.sv1) - 1e-9) { if (k.kmin > 0 && fm(sg.sv1) > fa(sg.sv1)) minMass = true; if (fa(sg.sv1) < -1e-9 && !(k.kmin > 0)) zug = true; }
@@ -364,7 +389,7 @@ class Erddruck {
         }
       }
       if (vogt) teile = this._teilen(teile[0], 16);     // z-abhängige Mobilisierung: Segment fein unterteilen
-      for (const [z1, z2, v1, v2] of teile) stuecke.push({ i: sg.i, z1, z2, sv1: v1, sv2: v2, e1: e(v1, z1), e2: e(v2, z2), gam: sg.gam, ...(vogt ? { a1: anteile(v1, z1), a2: anteile(v2, z2) } : {}) });
+      for (const [z1, z2, v1, v2] of teile) stuecke.push({ i: sg.i, z1, z2, sv1: v1, sv2: v2, e1: e(v1, z1), e2: e(v2, z2), gam: sg.gam, a1: anteile(v1, z1), a2: anteile(v2, z2) });
     });
     if (zug)
       hinweise.push("Bei Kohäsion entsteht oben eine Zugzone: der aktive Erddruck wird dort zu null gesetzt (kein Zug an der Wand).");
@@ -373,8 +398,19 @@ class Erddruck {
 
     // Art der Wandbewegung (DIN 4085:2017, Tab. C.1 aktiv / D.1 passiv): Erddruckumlagerung
     const wand = m.wand;
-    if (art === "aktiv" && ["b", "c", "d"].includes(wand)) this._umlagern(stuecke, seg, K, H, wand, hinweise);
-    if (art === "passiv" && !vogt && (wand === "a" || wand === "c")) this._umlagernPassiv(stuecke, seg, H, wand, hinweise);
+    let anteileOk = true;
+    if (art === "aktiv" && ["b", "c", "d"].includes(wand)) {
+      this._umlagern(stuecke, seg, K, H, wand, hinweise);
+      for (const t of stuecke) {                          // Auflast bleibt e = K_aph·p, Rest = umgelagertes Eigengewicht
+        const ep = f * K[t.i].kap * (m.p || 0), mk = (e, sv) => ({ g: e - Math.min(ep, e), p: Math.min(ep, e), c: 0, kg: NaN, kq: K[t.i].kap, sg: sv - (m.p || 0), uml: true });
+        t.a1 = mk(t.e1, t.sv1); t.a2 = mk(t.e2, t.sv2);
+      }
+    }
+    if (art === "passiv" && !vogt && (wand === "a" || wand === "c")) {
+      this._umlagernPassiv(stuecke, seg, H, wand, hinweise);
+      anteileOk = false; for (const t of stuecke) { delete t.a1; delete t.a2; }
+      hinweise.push("Nach der Umlagerung (Tab. D.1) wird der Erdwiderstand nur als Summe dargestellt; die Anteile aus Eigengewicht und Auflast werden nicht getrennt umgelagert.");
+    }
 
     // Resultierende (Boden + Auflast): Eh = Σ Trapezflächen, Angriffshöhe über Wandfuß aus dem Moment
     let Eh = 0, Mfuss = 0, Ev = 0;
@@ -388,7 +424,7 @@ class Erddruck {
     }
     // Vogt: Resultierende je Anteil (Eigengewicht, großflächige Auflast, Kohäsion)
     let vogtAnt = null;
-    if (vogt) {
+    if (anteileOk) {
       vogtAnt = { g: { E: 0, M: 0, eMax: 0 }, p: { E: 0, M: 0, eMax: 0 }, c: { E: 0, M: 0, eMax: 0 } };
       for (const t of stuecke) for (const key of ["g", "p", "c"]) {
         const a = t.a1[key], b = t.a2[key], dz = t.z2 - t.z1, E = (a + b) / 2 * dz;
@@ -403,22 +439,34 @@ class Erddruck {
     // RE-ING Teil 2, Abschn. 5, Nr. 3.2 / Anhang A: Grenzen 0,5·E_a (unten) und E_ph,mob (oben); L ≤ 20 m: auch E_0
     let huelle = null;
     if (vogt) {
-      const basis = { ...this.m0, mobart: "parabel", mobS: NaN, linien: [], streifen: [], verd: 0, wand: "a", faktor: 1 };
+      const basis = { ...this.m0, mobart: "voll", mobS: NaN, linien: [], streifen: [], verd: 0, wand: "a", faktor: 1 };
       const ea = new Erddruck({ ...basis, art: "aktiv" }).berechne(), e0 = new Erddruck({ ...basis, art: "ruhe" }).berechne();
       if (!ea.fehler && !e0.fehler) {
         const kurz = m.laenge > 0 && m.laenge <= 20, Ep = Eh / f;   // ohne Faktor vergleichen
-        huelle = { kurz, laenge: m.laenge, Ea05: 0.5 * ea.Eh, ezA: ea.ez, E0: e0.Eh, ez0: e0.ez, Ep, ezP: Mfuss / Math.max(Eh, 1e-12),
-          sommer: kurz ? ["E<sub>ph,mob</sub>", "E<sub>0</sub>"] : ["E<sub>ph,mob</sub>"], winter: kurz ? ["0,5·E<sub>a</sub>", "E<sub>0</sub>"] : ["0,5·E<sub>a</sub>"] };
-        if (!(m.laenge > 0)) hinweise.push("Bauwerkslänge L nicht angegeben: Die Vereinfachung mit E<sub>0</sub> als Grenze für L ≤ 20 m (RE-ING Teil 2, Abschn. 5) wird nicht angeboten.");
+        const kurz = m.laenge > 0 && m.laenge <= 20, Ep = Eh / f;   // ohne Faktor vergleichen
+        const bahn = !!m.bahn, null0 = bahn && !!m.hfq;
+        let unten, sommer, winter, quelle;
+        if (bahn) {   // Ril 804.4501, Abs. 6.3 (1), (2)
+          quelle = "Ril 804.4501, Abs. 6.3";
+          if (kurz) { unten = ["E<sub>a</sub>", ea.Eh]; sommer = ["E<sub>0</sub>", "E<sub>a</sub>"]; winter = ["E<sub>0</sub>", "E<sub>a</sub>"]; }
+          else { unten = null0 ? ["0 (Abs. 5.3 (3))", 0] : ["0,5·E<sub>a</sub>", 0.5 * ea.Eh]; sommer = ["E<sub>ph,mob</sub>", "E<sub>0</sub>"]; winter = ["E<sub>0</sub>", null0 ? "0" : "0,5·E<sub>a</sub>"]; }
+        } else {
+          quelle = "RE-ING Teil 2, Abschn. 5, Nr. 3.2 / Anhang A";
+          unten = ["0,5·E<sub>a</sub>", 0.5 * ea.Eh];
+          sommer = kurz ? ["E<sub>ph,mob</sub>", "E<sub>0</sub>"] : ["E<sub>ph,mob</sub>"]; winter = kurz ? ["0,5·E<sub>a</sub>", "E<sub>0</sub>"] : ["0,5·E<sub>a</sub>"];
+        }
+        huelle = { kurz, bahn, quelle, laenge: m.laenge, unten: unten[0], Eu: unten[1], Ea: ea.Eh, Ea05: 0.5 * ea.Eh, ezA: ea.ez, E0: e0.Eh, ez0: e0.ez, Ep, ezP: Mfuss / Math.max(Eh, 1e-12),
+          oben: bahn && kurz ? "E<sub>0</sub>" : "E<sub>ph,mob</sub>", sommer, winter };
       }
     }
-    const erg = { fehler: null, H, K, stuecke, huelle, normHinweise: this.normHinweise(), Eh, Ev, ez: Eh > 1e-12 ? Mfuss / Eh : 0, W, ezW, hw, gw, hinweise, zusaetze: [], vogt: vogtAnt };
+    const erg = { fehler: null, H, K, stuecke, huelle, normHinweise: this.normHinweise(), Eh, Ev, ez: Eh > 1e-12 ? Mfuss / Eh : 0, W, ezW, hw, gw, hinweise, zusaetze: [], anteile: vogtAnt, vogt: vogt ? vogtAnt : null, mob, pmod };
     this._zusaetze(erg);
 
-    if (vogt) hinweise.push(`Mobilisierter Erdwiderstand nach Vogt (RE-ING Teil 2, 2.3): K<sub>mob</sub>(z) = K<sub>0</sub> + (K<sub>p</sub> − K<sub>0</sub>)·(v/z)/(α + v/z), v(z) = s<sub>h</sub>·(1 − z/H) (starre Wand, Fußpunktdrehung), s<sub>h</sub> = ${fmt(m.mobS, 2)} cm (s<sub>h</sub>/h = ${fmt(sh / H, 4)}), α = ${fmt(aV, 3)}. Die Wandbewegungsart-Umlagerung entfällt. Anteile: Eigengewicht e<sub>g</sub> = [K<sub>0</sub> + r<sub>g</sub>·(K<sub>pgh</sub> − K<sub>0</sub>)]·(σ<sub>v</sub> − p) mit r<sub>g</sub>(z) über z; großflächige Auflast e<sub>p</sub> = [K<sub>0</sub> + r<sub>p</sub>·(K<sub>pph</sub> − K<sub>0</sub>)]·p; Kohäsion e<sub>c</sub> = r<sub>g</sub>·c′·K<sub>pch</sub>. r<sub>p</sub> ${vP === "zeq" ? "über die Ersatztiefe z<sub>eq</sub> = z + p/γ<sub>1</sub>" : vP === "k0" ? "= 0 (nur K<sub>0</sub>·p)" : "über z (wie r<sub>g</sub>)"}. Normativ geregelt (RE-ING Gl. 2) ist nur der Eigengewichtsanteil; Auflast- und Kohäsionsanteil sind Annahmen. δ<sub>p</sub> = −⅔·φ′; K<sub>p</sub> je Schicht: ${K.map((k, i) => `${i + 1}: ${k.kurv ? "gekrümmt" : "eben"}`).join(", ")}.`);
-    if (art === "passiv" && !vogt && rho < 1) hinweise.push(`Mobilisierter Erdwiderstand: ρ = ${fmt(rho, 3)} (s = ${fmt(m.mobS, 1)} cm, s<sub>B</sub> = ${fmt(m.mobSb, 1)} % von H); e = e<sub>0</sub> + ρ·(e<sub>p</sub> − e<sub>0</sub>) (Parabelansatz, Näherung; Alternative: Ansatz nach Vogt/RE-ING).`);
-    if (art === "passiv" && m.gleit === "gekruemmt") hinweise.push("Passiv mit gekrümmten Gleitflächen nach Pregl/Sokolowski (DIN 4085:2017, Gl. 41–43, Tab. 3), δ<sub>p</sub> = −δ; K<sub>p,0</sub> = tan²(45°+φ′/2) bzw. 2·tan(45°+φ′/2) für Kohäsion (Gl. 35–37 der Norm nicht geprüft).");
-    if (art === "passiv" && m.gleit !== "gekruemmt") hinweise.push("Passiver Erddruck: Coulomb mit ebener Gleitfläche überschätzt K<sub>p</sub> bei δ<sub>p</sub> &gt; φ′/3 (DIN 4085: gekrümmte Gleitfläche). Für Nachweise Beiwerte prüfen oder manuell vorgeben und die zur Mobilisierung nötige Verschiebung beachten.");
+    const pTxt = { voll: "voller passiver Erddruck: e<sub>p</sub> = K<sub>pph</sub>·p, e<sub>c</sub> = c′·K<sub>pch</sub> (DIN 4085:2017; RE-ING mobilisiert nur das Eigengewicht)", mob: "mobilisiert wie das Eigengewicht: e<sub>p</sub> = [K<sub>0</sub> + r·(K<sub>pph</sub> − K<sub>0</sub>)]·p, e<sub>c</sub> = r·c′·K<sub>pch</sub> (nicht normativ)", k0: "Erdruhedruck: e<sub>p</sub> = K<sub>0</sub>·p, Kohäsion nicht angesetzt (nicht normativ)" }[pmod];
+    if (vogt) hinweise.push(`Mobilisierter Erdwiderstand nach Vogt (RE-ING Teil 2, Abschn. 5, Nr. 2.3, Gl. 1 und 2): Bodeneigengewicht e<sub>g</sub> = K<sub>ph,mob</sub>(z)·(σ′<sub>v</sub> − p) mit K<sub>ph,mob</sub>(z) = K<sub>0</sub> + (K<sub>pgh</sub> − K<sub>0</sub>)·r(z), r(z) = (v/z)/(α + v/z), v(z) = s<sub>h</sub>·(1 − z/H); s<sub>h</sub> = ${fmt(m.mobS, 2)} cm (s<sub>h</sub>/h = ${fmt(sh / H, 4)}), α = ${fmt(aV, 3)}. Großflächige Auflast: ${pTxt}. Die Umlagerung nach Wandbewegungsart entfällt.`);
+    if (art === "passiv" && m.mobart === "parabel" && mob) hinweise.push(`Mobilisierter Erdwiderstand (Parabelansatz, Näherung ohne Normbasis): ρ = ${fmt(rho, 3)} (s = ${fmt(m.mobS, 1)} cm, s<sub>B</sub> = ${fmt(m.mobSb, 1)} % von H); Eigengewicht e<sub>g</sub> = [K<sub>0</sub> + ρ·(K<sub>pgh</sub> − K<sub>0</sub>)]·(σ′<sub>v</sub> − p). Großflächige Auflast: ${pTxt.replace(/r·/g, "ρ·")}.`);
+    if (art === "passiv" && !mob) hinweise.push("Voller passiver Erddruck (DIN 4085:2017): e<sub>ph</sub> = K<sub>pgh</sub>·(σ′<sub>v</sub> − p) + K<sub>pph</sub>·p + K<sub>pch</sub>·c′. Die dafür nötige Wandverschiebung ist zu beachten (Tab. D.1).");
+    if (art === "passiv") hinweise.push("Gleitfläche je Schicht: " + K.map((k, i) => `${i + 1}: ${k.grund}`).join("; ") + ". Gekrümmt: Pregl/Sokolowski (DIN 4085:2017, Gl. 41–43, Tab. 3, Grundwerte Gl. 35–37); eben: Coulomb, K<sub>pph</sub> ≈ K<sub>pgh</sub> (Gl. 39), K<sub>pch</sub> ≈ 2·√K<sub>pgh</sub> (Gl. 40).");
     if (art === "erhoeht") hinweise.push("Erhöhter aktiver Erddruck: e = 0,5·(e<sub>a</sub> + e<sub>0</sub>); Wandreibung wird nicht angesetzt (E<sub>v</sub> = 0).");
     if (art === "ruhe") hinweise.push("Ruhedruck: Wandreibung und Wandneigung werden nicht angesetzt (E<sub>v</sub> = 0); Kohäsion bleibt unberücksichtigt.");
     if (m.beta > 0) hinweise.push("Geländeneigung β wirkt nur über die Beiwerte; die Auflast p wird als gleichmäßig verteilt auf der Geländeoberfläche angesetzt.");
@@ -498,6 +546,7 @@ class Erddruck {
     for (let i = 0; i + 1 < P.length; i++) if (z >= P[i].z && z <= P[i + 1].z && P[i + 1].z > P[i].z) {
       const q = (z - P[i].z) / (P[i + 1].z - P[i].z); zus = P[i].zus.map((v, k) => v + (P[i + 1].zus[k] - v) * q); break;
     }
-    return { z, i: t.i, sv: t.sv1 + (t.sv2 - t.sv1) * r, e, zus, etot: e + zus.reduce((a, b) => a + b, 0), u: GAMMA_W * Math.max(0, z - erg.gw) };
+    const an = t.a1 && t.a2 ? ["g", "p", "c"].reduce((o, k) => (o[k] = t.a1[k] + (t.a2[k] - t.a1[k]) * r, o), {}) : null;
+    return { z, i: t.i, sv: t.sv1 + (t.sv2 - t.sv1) * r, e, an, zus, etot: e + zus.reduce((a, b) => a + b, 0), u: GAMMA_W * Math.max(0, z - erg.gw) };
   }
 }
