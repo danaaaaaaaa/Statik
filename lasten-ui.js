@@ -269,7 +269,7 @@ class ErddruckSeite {
     const bei = () => this.aktualisiere();
     this.linien = new ZeilenListe(document.getElementById("ed-linien"), [{ k: "Q", label: "Q [kN/m]", wert: 50 }, { k: "a", label: "Abstand a [m]", wert: 1.5 }], "+ Linienlast", bei);
     this.streifen = new ZeilenListe(document.getElementById("ed-streifen"), [{ k: "q", label: "q [kN/m²]", wert: 20 }, { k: "a", label: "Abstand a [m]", wert: 1 }, { k: "b", label: "Breite b [m]", wert: 2 }], "+ Streifenlast", bei);
-    ["ed-art", "ed-faktor", "ed-beta", "ed-alpha", "ed-p", "ed-gw", "ed-wasser", "ed-phimin", "ed-verd", "ed-delta", "ed-gleit", "ed-mobs", "ed-mobsb", "ed-wand", "ed-paf", "ed-dichte", "ed-mobart", "ed-vogta"].forEach(id => document.getElementById(id).addEventListener("input", () => this.aktualisiere()));
+    ["ed-art", "ed-faktor", "ed-beta", "ed-alpha", "ed-p", "ed-gw", "ed-wasser", "ed-phimin", "ed-verd", "ed-delta", "ed-gleit", "ed-mobs", "ed-mobsb", "ed-wand", "ed-paf", "ed-dichte", "ed-mobart", "ed-vogta", "ed-vogtp", "ed-laenge", "ed-bahn"].forEach(id => document.getElementById(id).addEventListener("input", () => this.aktualisiere()));
     document.getElementById("ed-beispiel").addEventListener("click", () => { this.lade(ErddruckSeite.BEISPIEL()); this.aktualisiere(); });
     window.addEventListener("resize", () => { if (document.getElementById("tab-lasten").classList.contains("aktiv")) this.aktualisiere(); });
     // Speicherplätze (benennbar); der frühere Einzelspeicher wird als Startwert übernommen
@@ -323,6 +323,9 @@ class ErddruckSeite {
     document.getElementById("ed-mobsb").value = Number.isFinite(m.mobSb) ? m.mobSb : 10;
     document.getElementById("ed-mobart").value = m.mobart || "parabel";
     document.getElementById("ed-vogta").value = Number.isFinite(m.vogtA) ? m.vogtA : 0.02;
+    document.getElementById("ed-vogtp").value = m.vogtP || "z";
+    document.getElementById("ed-laenge").value = Number.isFinite(m.laenge) ? m.laenge : "";
+    document.getElementById("ed-bahn").checked = !!m.bahn;
     this.linien.setze(m.linien || []); this.streifen.setze(m.streifen || []);
     this.schichten.setze(m.schichten);
   }
@@ -334,7 +337,7 @@ class ErddruckSeite {
       gw: v("ed-gw"), wasser: document.getElementById("ed-wasser").checked, schichten: this.schichten.liste,
       alpha: v("ed-alpha") || 0, phimin: v("ed-phimin"), verd: v("ed-verd") || 0,
       deltaAnteil: DELTA_ANTEILE[document.getElementById("ed-delta").value], gleit: document.getElementById("ed-gleit").value,
-      mobS: v("ed-mobs"), mobSb: v("ed-mobsb"), wand: document.getElementById("ed-wand").value, paf: v("ed-paf"), mobart: document.getElementById("ed-mobart").value, vogtA: v("ed-vogta"), dichte: v("ed-dichte"), linien: this.linien.liste, streifen: this.streifen.liste,
+      mobS: v("ed-mobs"), mobSb: v("ed-mobsb"), wand: document.getElementById("ed-wand").value, paf: v("ed-paf"), mobart: document.getElementById("ed-mobart").value, vogtA: v("ed-vogta"), vogtP: document.getElementById("ed-vogtp").value, laenge: v("ed-laenge"), bahn: document.getElementById("ed-bahn").checked, dichte: v("ed-dichte"), linien: this.linien.liste, streifen: this.streifen.liste,
     };
   }
 
@@ -355,20 +358,32 @@ class ErddruckSeite {
     const m = this.modell(), box = document.getElementById("ed-ergebnis");
     if (this.speicher) this.speicher.sichern();
     const rechner = new Erddruck(m), erg = rechner.berechne();
-    if (!erg.fehler) this.schichten.zeigeAuto(erg.K, m.deltaAnteil);
+    if (!erg.fehler) this.schichten.zeigeAuto(erg.K, Erddruck.istVogt(m) ? 2 / 3 : m.deltaAnteil);
+    // erzwungene/ausgeschlossene Verfahren direkt bei den Eingaben anzeigen
+    const nh = rechner.normHinweise(), vg = Erddruck.istVogt(m), dsel = document.getElementById("ed-delta");
+    dsel.disabled = vg; dsel.title = vg ? "Bei Vogt erzwungen: δp = −⅔·φ′ (RE-ING Teil 2, Abschn. 5, Nr. 2.3)" : "";
+    document.getElementById("ed-normbox").innerHTML = ErddruckSeite._normHtml(nh);
     this.zeichnung.zeichne(m, erg);
     box.innerHTML = erg.fehler ? `<span class="fehler">${erg.fehler}</span>` : this._html(m, erg);
     if (this.verlauf) this.verlauf.merke();
+  }
+
+  static _normHtml(nh) {
+    if (!nh || !nh.length) return "";
+    const tag = { erzwungen: "Erzwungen", ausgeschlossen: "Ausgeschlossen", warnung: "Achtung", annahme: "Annahme (keine Normregel)" };
+    return `<div class="normbox">${nh.map(x => `<div class="norm-${x.typ}"><b>${tag[x.typ]}:</b> ${x.text}</div>`).join("")}</div>`;
   }
 
   _html(m, e) {
     const art = { aktiv: "aktiver Erddruck", erhoeht: "erhöhter aktiver Erddruck", ruhe: "Erdruhedruck", passiv: "passiver Erddruck" }[m.art];
     const ev = m.art === "aktiv" || m.art === "passiv";
     let h = `<h3>Resultierende – ${art}${m.faktor !== 1 ? ` (Faktor ${fmt(m.faktor, 2)})` : ""} ${infoBtn("erddruck")}</h3><table>`;
+    h = ErddruckSeite._normHtml(e.normHinweise) + h;
     h += `<tr><td>Wandhöhe H (Summe der Schichten)</td><td>${fmt(e.H, 2)}</td><td>m</td></tr>`;
     h += `<tr><td>Horizontale Erddruckkraft E<sub>h</sub></td><td><b>${fmt(e.Eh, 2)}</b></td><td>kN/m</td></tr>`;
     if (ev) h += `<tr><td>Vertikale Komponente E<sub>v</sub> = ΣE<sub>h,i</sub>·tan(α ${m.art === "aktiv" ? "+" : "−"} δ<sub>i</sub>) (+ abwärts, − aufwärts auf die Wand)</td><td>${fmt(e.Ev, 2)}</td><td>kN/m</td></tr>`;
     h += `<tr><td>Angriffshöhe über Wandfuß</td><td>${fmt(e.ez, 2)}</td><td>m</td></tr>`;
+    if (e.vogt) for (const [k, nm] of [["g", "Eigengewicht"], ["p", "großflächige Auflast p"], ["c", "Kohäsion c′"]]) { const a = e.vogt[k]; if (a.E > 1e-9 || k !== "c") h += `<tr><td>Vogt, Anteil ${nm}: E<sub>h</sub>, Höhe über Fuß ${fmt(a.ez, 2)} m, max e<sub>h</sub> = ${fmt(a.eMax, 1)} kN/m²</td><td>${fmt(a.E, 2)}</td><td>kN/m</td></tr>`; }
     if (e.zusaetze.length) {
       for (const z of e.zusaetze) h += `<tr><td>${z.name}: E<sub>h</sub>, Höhe über Fuß ${fmt(z.ez, 2)} m, max e<sub>h</sub> = ${fmt(z.eMax, 1)} kN/m²</td><td>${fmt(z.E, 2)}</td><td>kN/m</td></tr>`;
       h += `<tr><td>Summe Boden + Zusätze: E<sub>h</sub>, Angriffshöhe ${fmt(e.ezGes, 2)} m über Fuß</td><td><b>${fmt(e.EhGes, 2)}</b></td><td>kN/m</td></tr>`;
@@ -380,6 +395,14 @@ class ErddruckSeite {
       h += `<tr><td>Wasserdruck W = ½·γ<sub>w</sub>·h<sub>w</sub>² (h<sub>w</sub> = ${fmt(e.hw, 2)} m), Höhe über Fuß ${fmt(e.ezW, 2)} m</td><td>${fmt(e.W, 2)}</td><td>kN/m</td></tr>`;
       const ges = e.EhGes + e.W, ezg = (e.EhGes * e.ezGes + e.W * e.ezW) / ges;
       h += `<tr><td>Summe E<sub>h</sub> (gesamt) + W, Angriffshöhe ${fmt(ezg, 2)} m über Fuß</td><td><b>${fmt(ges, 2)}</b></td><td>kN/m</td></tr>`;
+    }
+    if (e.huelle) {
+      const x = e.huelle;
+      h += `</table><h3>Grenzwerte integrales Bauwerk (RE-ING Teil 2, Abschn. 5, Nr. 3.2 / Anhang A)</h3><table><tr><th>Grenze</th><th>E<sub>h</sub> [kN/m]</th><th>Höhe über Fuß [m]</th></tr>`;
+      h += `<tr><td>untere Grenze 0,5·E<sub>a</sub> (δ<sub>a</sub> aus Eingabe)</td><td>${fmt(x.Ea05, 2)}</td><td>${fmt(x.ezA, 2)}</td></tr>`;
+      h += `<tr><td>Erdruhedruck E<sub>0</sub>${x.kurz ? " (L ≤ 20 m: als Grenze zulässig)" : ""}</td><td>${fmt(x.E0, 2)}</td><td>${fmt(x.ez0, 2)}</td></tr>`;
+      h += `<tr><td>obere Grenze E<sub>ph,mob</sub> (Vogt)</td><td>${fmt(x.Ep, 2)}</td><td>${fmt(x.ezP, 2)}</td></tr>`;
+      h += `<tr><td>Sommer, ungünstigst aus</td><td colspan="2">${x.sommer.join(" / ")}</td></tr><tr><td>Winter, ungünstigst aus</td><td colspan="2">${x.winter.join(" / ")}</td></tr>`;
     }
     h += "</table><h3>Verlauf je Schichtabschnitt</h3><table><tr><th>Schicht</th><th>z [m]</th><th>σ′v [kN/m²]</th><th>K<sub>h</sub></th><th>e<sub>h</sub> [kN/m²]</th><th>E<sub>h</sub> [kN/m]</th></tr>";
     for (const t of e.stuecke) {

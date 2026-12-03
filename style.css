@@ -245,3 +245,10 @@ h4.koord-titel { margin: .8rem 0 .2rem; }
 /* Lasten je Einwirkungskategorie (aufklappbar) */
 details.lastgruppe { border: 1px solid var(--rand, #ccc); border-radius: 6px; padding: 4px 10px; margin: 8px 0; }
 details.lastgruppe > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+
+.normbox { margin: .5rem 0; font-size: .85rem; }
+.normbox > div { padding: .3rem .5rem; margin: .2rem 0; border-left: 4px solid; border-radius: 3px; }
+.norm-erzwungen { border-color: #1565c0; background: #e3f2fd; }
+.norm-ausgeschlossen { border-color: #b00020; background: #fdecea; }
+.norm-warnung { border-color: #e65100; background: #fff3e0; }
+.norm-annahme { border-color: #6a1b9a; background: #f3e5f5; }

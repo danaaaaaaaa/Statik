@@ -268,7 +268,9 @@ const INFO = {
     titel: "Erddruck (Lastermittlung)",
     formeln: [
       "σ′<sub>v</sub>(z) = p + Σ γ<sub>i</sub>·Δz<sub>i</sub> (unter Grundwasser γ′)",
-      "aktiv: e<sub>ah</sub> = K<sub>agh</sub>·σ′<sub>v</sub> − 2·c′·√K<sub>agh</sub> ≥ 0",
+      "aktiv (DIN 4085:2017, Gl. 4–6): e<sub>ah</sub> = K<sub>agh</sub>·(σ′<sub>v</sub> − p) + K<sub>aph</sub>·p − c′·K<sub>ach</sub> ≥ 0",
+      "K<sub>aph</sub> = cosα·cosβ/cos(α−β)·K<sub>agh</sub> (Gl. 9; α = 0: K<sub>aph</sub> = K<sub>agh</sub>, Gl. 14)",
+      "K<sub>ach</sub> = 2·cos(α−β)·cosφ′·cos(α+δ<sub>a</sub>)/[(1 + sin(φ′+α+δ<sub>a</sub>−β))·cosα] (Gl. 10; nur bei α = β = δ<sub>a</sub> = 0: 2·√K<sub>agh</sub>, Gl. 13)",
       "Ruhe: e<sub>0h</sub> = K<sub>0h</sub>·σ′<sub>v</sub>, K<sub>0h</sub> = (1 − sinφ′)·(1 + sinβ)",
       "passiv: e<sub>ph</sub> = K<sub>pgh</sub>·σ′<sub>v</sub> + 2·c′·√K<sub>pgh</sub>",
       "erhöht aktiv: e = 0,5·(e<sub>ah</sub> + e<sub>0h</sub>)",
@@ -334,8 +336,8 @@ const INFO = {
       "starre Wand, Fußpunktdrehung: v(z) = s<sub>h</sub>·(1 − z/h); e<sub>ph,mob</sub>(z) = K<sub>ph,mob</sub>(z)·γ·z",
       "α = 0,02 für Hinterfüllung nach RiZ Was 7; im Grenzzustand der Gebrauchstauglichkeit s<sub>h</sub> ≤ 1 % von h",
     ],
-    text: "K<sub>ph</sub> mit δ = −⅔·φ′ (bei φ′ ≥ 30° gekrümmte Gleitfläche, DIN 4085 oder Caquot-Kérisel). Die Pregl-Werte liegen etwas unter den Caquot-Kérisel-Werten (z. B. φ′ = 35°, δ = −⅔φ′: 7,3 gegenüber etwa 8); bei Bedarf K<sub>p</sub> je Schicht manuell vorgeben. Der Ansatz gilt für den Anteil aus Bodeneigengewicht; er wird hier auch auf Auflast und Kohäsion angewendet (Annahme, nicht in der Norm: Auflast über Ersatztiefe z<sub>eq</sub> = z + p/γ<sub>1</sub>).",
-    normen: ["RE-ING Teil 2 Brücken, Abschnitt 5, 2.3, Gl. (1), (2); Vogt"],
+    text: "Erzwungen: δ = −⅔·φ′; bei φ′ ≥ 30° gekrümmte Gleitfläche (Pregl/Sokolowski, DIN 4085 Tab. 3). Normativ geregelt ist nur der Eigengewichtsanteil (Gl. 2). Für die großflächige Auflast enthalten weder RE-ING noch DIN 4085 einen Mobilisierungsansatz; die App bietet als Ingenieurannahme e<sub>p,mob</sub> = [K<sub>0</sub> + r(z)·(K<sub>pph</sub> − K<sub>0</sub>)]·p mit derselben Verschiebung v(z) (Vorschlag), alternativ Ersatztiefe z + p/γ₁ oder K<sub>0</sub>·p – mit Prüfer abstimmen. Kohäsion: r(z)·c′·K<sub>pch</sub> (Annahme). Grenzen nach RE-ING: unten 0,5·E<sub>a</sub>, oben E<sub>ph,mob</sub>, bei L ≤ 20 m auch E<sub>0</sub>; Sommer/Winter ungünstigst. Eisenbahnbrücken: zusätzlich Ril 804.4501 / 804.4501A01 (in der App nicht hinterlegt).",
+    normen: ["RE-ING Teil 2 Brücken, Abschnitt 5, Nr. 2.3, Gl. (1), (2), Nr. 3.2, Anhang A; Vogt", "DIN 4085:2017, Gl. 39–43, Tab. 3", "Ril 804.4501 (integrale Brücken, DB)"],
   },
   erdWand: {
     titel: "Art der Wandbewegung / Erddruckumlagerung",

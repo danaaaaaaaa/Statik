@@ -80,6 +80,7 @@
           <label><span>Grundwasser, Tiefe unter OK [m] (leer = keins)</span><input type="number" id="ed-gw" value="" min="0" step="any"></label>
           <label class="cb" data-nur="ed-gw=*" style="grid-column:1 / -1"><input type="checkbox" id="ed-wasser" checked> Wasserdruck zusätzlich ausweisen</label>
         </div>
+        <div id="ed-normbox"></div>
         <div data-nur="ed-art=passiv">
         <h2>Passiver Erddruck <button type="button" class="info" data-info="erdPassiv">i</button> <button type="button" class="info" data-info="erdVogt">i</button></h2>
         <div class="raster">
@@ -87,6 +88,9 @@
           <label data-nur="ed-wand=a|c;ed-mobart=parabel"><span>Lagerungsdichte D [–] (0,3…1; für s<sub>p</sub>/h nach Tab. D.1)</span><input type="number" id="ed-dichte" value="" min="0" max="1" step="any"></label>
           <label><span>Mobilisierung</span><select id="ed-mobart"><option value="parabel">Parabelansatz (s, s<sub>B</sub>)</option><option value="vogt">nach Vogt (RE-ING, Kopfverschiebung s<sub>h</sub>)</option></select></label>
           <label id="ed-vogta-label" data-nur="ed-mobart=vogt"><span>Beiwert α (Vogt; RiZ Was 7: 0,02)</span><input type="number" id="ed-vogta" value="0.02" min="0" step="any"></label>
+          <label data-nur="ed-mobart=vogt"><span>Vogt: Mobilisierung der Auflast p (Annahme, nicht normativ)</span><select id="ed-vogtp"><option value="z">r(z) wie Eigengewicht (Vorschlag)</option><option value="zeq">r über Ersatztiefe z + p/γ₁</option><option value="k0">ohne Mobilisierung: K₀·p</option></select></label>
+          <label data-nur="ed-mobart=vogt"><span>Bauwerkslänge L [m] (RE-ING: L ≤ 20 m → E₀ als Grenze)</span><input type="number" id="ed-laenge" value="" min="0" step="any"></label>
+          <label class="cb" data-nur="ed-mobart=vogt"><input type="checkbox" id="ed-bahn"> Eisenbahnbrücke (Ril 804.4501 beachten)</label>
           <label><span>Verschiebung s bzw. s<sub>h</sub> [cm] (leer = voll mobilisiert)</span><input type="number" id="ed-mobs" value="" min="0" step="any"></label>
           <label data-nur="ed-mobart=parabel;ed-mobs=*"><span>Bruchverschiebung s<sub>B</sub> [% von H]</span><input type="number" id="ed-mobsb" value="10" min="0" step="any"></label>
         </div>
