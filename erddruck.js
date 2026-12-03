@@ -443,7 +443,6 @@ class Erddruck {
       const ea = new Erddruck({ ...basis, art: "aktiv" }).berechne(), e0 = new Erddruck({ ...basis, art: "ruhe" }).berechne();
       if (!ea.fehler && !e0.fehler) {
         const kurz = m.laenge > 0 && m.laenge <= 20, Ep = Eh / f;   // ohne Faktor vergleichen
-        const kurz = m.laenge > 0 && m.laenge <= 20, Ep = Eh / f;   // ohne Faktor vergleichen
         const bahn = !!m.bahn, null0 = bahn && !!m.hfq;
         let unten, sommer, winter, quelle;
         if (bahn) {   // Ril 804.4501, Abs. 6.3 (1), (2)
@@ -457,6 +456,7 @@ class Erddruck {
         }
         huelle = { kurz, bahn, quelle, laenge: m.laenge, unten: unten[0], Eu: unten[1], Ea: ea.Eh, Ea05: 0.5 * ea.Eh, ezA: ea.ez, E0: e0.Eh, ez0: e0.ez, Ep, ezP: Mfuss / Math.max(Eh, 1e-12),
           oben: bahn && kurz ? "E<sub>0</sub>" : "E<sub>ph,mob</sub>", sommer, winter };
+        if (!(m.laenge > 0)) hinweise.push("Bauwerkslänge L nicht angegeben: Die Vereinfachung für L ≤ 20 m (RE-ING Teil 2, Abschn. 5 bzw. Ril 804.4501, Abs. 6.3) wird nicht angewendet.");
       }
     }
     const erg = { fehler: null, H, K, stuecke, huelle, normHinweise: this.normHinweise(), Eh, Ev, ez: Eh > 1e-12 ? Mfuss / Eh : 0, W, ezW, hw, gw, hinweise, zusaetze: [], anteile: vogtAnt, vogt: vogt ? vogtAnt : null, mob, pmod };
